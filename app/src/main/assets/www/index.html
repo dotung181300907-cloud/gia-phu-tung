@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#1565c0">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<title>Giá Phụ Tùng</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,sans-serif;background:#f1f3f6;color:#222;padding-bottom:70px}
+header{background:#1565c0;color:#fff;padding:14px 16px;font-size:18px;font-weight:600;position:sticky;top:0;z-index:5}
+main{padding:12px}
+input,select,textarea,button{font:inherit;width:100%;padding:12px;margin:4px 0;border:1px solid #ccc;border-radius:10px;background:#fff}
+button{background:#1565c0;color:#fff;border:0;font-weight:600}
+button.sec{background:#e3e8ef;color:#222}
+button.del{background:#c62828}
+.card{background:#fff;border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0002}
+.row{display:flex;gap:8px}.row>*{flex:1}
+.price{font-size:20px;font-weight:700;color:#2e7d32}
+.small{font-size:13px;color:#666}
+.best{border-left:5px solid #2e7d32}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #ddd}
+nav button{background:none;color:#555;border-radius:0;margin:0;border:0;padding:8px 1px;font-size:11px;line-height:1.25}
+nav button.on{color:#1565c0;border-top:3px solid #1565c0}
+.hide{display:none}
+a{color:#1565c0}
+.fab{position:fixed;right:16px;bottom:78px;width:auto;border-radius:30px;padding:14px 20px;box-shadow:0 3px 8px #0004}
+</style>
+</head>
+<body>
+<header id="title">Giá Phụ Tùng</header>
+<main>
+<section id="v-parts">
+  <select id="vf" class="hide"></select>
+  <input id="q" placeholder="🔍 Tìm phụ tùng / mã / xe / nơi mua...">
+  <div id="partList"></div>
+</section>
+<section id="v-shops" class="hide">
+  <div id="shopList"></div>
+</section>
+<section id="v-vehicles" class="hide">
+  <div class="row">
+    <input id="vq" placeholder="🔍 Tìm xe (hãng, model, động cơ...)">
+    <input id="vy" placeholder="Năm SX" style="flex:0 0 100px">
+  </div>
+  <div id="vehicleList"></div>
+</section>
+<section id="v-kho" class="hide">
+  <input id="kq" placeholder="🔍 Tìm trong kho theo tên / mã / xe...">
+  <div id="khoList"></div>
+</section>
+<section id="v-bh" class="hide">
+  <input id="bq" placeholder="🔍 Tìm biển số / khách hàng / SĐT / xe / sản phẩm...">
+  <div id="bhList"></div>
+</section>
+<section id="v-kh" class="hide">
+  <input id="khq" placeholder="🔍 Tìm khách hàng (họ tên, SĐT, biển số...)">
+  <div id="khList"></div>
+</section>
+<section id="v-more" class="hide">
+  <div class="card"><b>Sao lưu dữ liệu</b>
+    <button onclick="exportData()">⬇ Xuất file backup</button>
+    <button class="sec" onclick="document.getElementById('imp').click()">⬆ Nhập file backup</button>
+    <input type="file" id="imp" class="hide" accept=".json" onchange="importData(event)">
+    <button class="sec" onclick="exportCSV()">📄 Xuất CSV (mở bằng Excel)</button>
+  </div>
+  <p class="small">Dữ liệu lưu ngay trên điện thoại. Nên xuất backup thường xuyên.</p>
+</section>
+</main>
+<button class="fab" id="fab" onclick="openForm()">＋ Thêm</button>
+
+<div id="modal" class="hide" style="position:fixed;inset:0;background:#0007;z-index:20;overflow:auto">
+  <div class="card" style="margin:20px 12px" id="form"></div>
+</div>
+
+<nav>
+  <button id="n-parts" class="on" onclick="tab('parts')">🔧<br>Phụ tùng</button>
+  <button id="n-shops" onclick="tab('shops')">🏪<br>Nơi mua</button>
+  <button id="n-vehicles" onclick="tab('vehicles')">🚗<br>Xe</button>
+  <button id="n-kho" onclick="tab('kho')">📦<br>Kho</button>
+  <button id="n-bh" onclick="tab('bh')">🛡️<br>Bảo hành</button>
+  <button id="n-kh" onclick="tab('kh')">👤<br>Khách</button>
+  <button id="n-more" onclick="tab('more')">⚙️<br>Khác</button>
+</nav>
+<script src="app.js"></script>
+<script src="xe.js"></script>
+<script src="kho.js"></script>
+<script src="baohanh.js"></script>
+<script src="khachhang.js"></script>
+</body>
+</html>
