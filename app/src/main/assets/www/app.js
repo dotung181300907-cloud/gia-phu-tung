@@ -8,13 +8,54 @@ db.parts.forEach(p => {
   }
 });
 const openSet = new Set(), shopOpen = new Set();
+const SYS_LIST = ['Động cơ', 'Hộp số', 'Thân vỏ', 'Ắc quy', 'Điều hòa', 'Hệ thống thân xe'];
+let partMode = 'tree', pNav = { brand: null, model: null, sys: null }, qMode = 'all';
 var render;
+function setQMode(m) {
+  qMode = m;
+  ['all', 'eng', 'code', 'name'].forEach(x => $('qf-' + x).classList.toggle('sec', x !== m));
+  $('q').placeholder = {
+    all: '🔍 Tìm tất cả (tên, mã, động cơ, xe...)',
+    eng: '🔍 Nhập hoặc chọn động cơ...',
+    code: '🔍 Nhập hoặc chọn mã phụ tùng...',
+    name: '🔍 Nhập hoặc chọn tên phụ tùng...'
+  }[m];
+  render();
+  $('q').focus();
+}
+function updateQList() {
+  const s = new Set();
+  db.parts.forEach(p => {
+    if (qMode === 'all' || qMode === 'name') s.add(p.name);
+    if (qMode === 'all' || qMode === 'eng') getCarList(p).forEach(c => { if (typeof c === 'object' && c.engine) s.add(c.engine); });
+    if (qMode === 'all' || qMode === 'code') { if (p.code) s.add(p.code); p.prices.forEach(x => { if (x.code) s.add(x.code); }); }
+  });
+  if ($('ql')) $('ql').innerHTML = [...s].sort().map(v => `<option value="${esc(v)}">`).join('');
+}
+function setPartMode(m) {
+  partMode = m;
+  $('pm-tree').classList.toggle('sec', m !== 'tree');
+  $('pm-all').classList.toggle('sec', m !== 'all');
+  render();
+}
+function pickPStep(k, v) {
+  pNav[k] = v;
+  if (k === 'brand') { pNav.model = null; pNav.sys = null; }
+  if (k === 'model') { pNav.sys = null; }
+  render();
+}
+function resetPStep(lvl) {
+  if (lvl <= 0) pNav.brand = null;
+  if (lvl <= 1) pNav.model = null;
+  if (lvl <= 2) pNav.sys = null;
+  render();
+}
 function toggle(id) { openSet.has(id) ? openSet.delete(id) : openSet.add(id); render(); }
 function toggleShop(id) { shopOpen.has(id) ? shopOpen.delete(id) : shopOpen.add(id); render(); }
 function openShop(id) { shopOpen.add(id); tab('shops'); }
-function openPart(id) { openSet.add(id); tab('parts'); }
+function openPart(id) { openSet.add(id); partMode = 'all'; setPartMode('all'); tab('parts'); }
 const $ = id => document.getElementById(id);
-const save = () => { localStorage.setItem('pt_db', JSON.stringify(db)); render(); };
+var save = () => { localStorage.setItem('pt_db', JSON.stringify(db)); render(); };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 const money = n => Number(n).toLocaleString('vi-VN') + ' đ';
 const esc = s => (s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -22,46 +63,125 @@ const shopName = id => (db.shops.find(s => s.id === id) || { name: '(đã xóa)'
 
 function tab(t) {
   cur = t;
-  ['parts', 'shops', 'vehicles', 'kho', 'bh', 'kh', 'more'].forEach(x => {
+  ['parts', 'shops', 'kho', 'bh', 'kh', 'more'].forEach(x => {
     $('v-' + x).classList.toggle('hide', x !== t);
     $('n-' + x).classList.toggle('on', x === t);
   });
-  $('fab').classList.toggle('hide', t === 'more' || t === 'vehicles');
-  $('title').textContent = { parts: 'Giá Phụ Tùng', shops: 'Nơi mua phụ tùng', vehicles: 'Xe của tôi', kho: 'Kho hàng', bh: 'Bảo hành xe', kh: 'Khách hàng', more: 'Khác' }[t];
+  $('fab').classList.toggle('hide', t === 'more');
+  $('title').textContent = { parts: 'Xe & Phụ Tùng', shops: 'Nơi mua phụ tùng', kho: 'Kho hàng', bh: 'Bảo hành xe', kh: 'Khách hàng', more: 'Khác' }[t];
   render();
 }
 
+function renderPartCard(p) {
+  const n = p.prices.length;
+  const min = n ? Math.min(...p.prices.map(x => x.price)) : null;
+  const avg = n ? Math.round(p.prices.reduce((a, x) => a + x.price, 0) / n) : null;
+  const isOpen = openSet.has(p.id);
+  const rows = p.prices.slice().sort((a, b) => a.price - b.price).map(x => `
+    <div class="card ${x.price === min ? 'best' : ''}" style="margin:6px 0;padding:8px">
+      <span class="price">${money(x.price)}</span> ${x.price === min && n > 1 ? '⭐ rẻ nhất' : ''}<br>
+      <span onclick="openShop('${x.shop}')" style="cursor:pointer;color:#1565c0">🏪 <b>${esc(shopName(x.shop))}</b></span>
+      ${x.code ? `<div>🔖 Mã: <b>${esc(x.code)}</b></div>` : ''}
+      ${x.type ? `<div>🏷️ Loại: <b>${esc(x.type)}</b></div>` : ''}
+      ${x.note ? `<div class="small">${esc(x.note)}</div>` : ''}
+      <div class="row"><button class="sec" style="padding:6px" onclick="priceForm('${p.id}','${x.id}')">✏️ Sửa</button>
+      <button class="sec" style="padding:6px" onclick="delPrice('${p.id}','${x.id}')">Xóa giá</button></div>
+    </div>`).join('');
+  return `<div class="card">${p.img ? `<img src="${p.img}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px">` : ''}
+    <div onclick="toggle('${p.id}')" style="cursor:pointer">
+    <b style="font-size:17px">${esc(p.name)}</b>
+    ${p.system ? `<div class="small">⚙️ Hệ thống: <b>${esc(p.system)}</b></div>` : ''}
+    ${carsTxt(p)}
+    ${n ? `<div>Giá trung bình: <span class="price">${money(avg)}</span></div><div class="small">${n} nơi bán · ${isOpen ? '▲ thu gọn' : '▼ bấm để xem các nơi mua'}</div>` : '<div class="small">Chưa có giá</div>'}
+    </div>
+    ${isOpen ? `${p.note ? `<div class="small">${esc(p.note)}</div>` : ''}${rows}
+    <div class="row"><button onclick="priceForm('${p.id}')">＋ Thêm giá</button>
+    <button class="sec" onclick="partForm('${p.id}')">Sửa</button>
+    <button class="del" onclick="delPart('${p.id}')">Xóa</button></div>` : ''}</div>`;
+}
+
+function renderPartsTree() {
+  const entries = [];
+  db.parts.forEach(p => {
+    const cs = typeof partCarsNorm === 'function' ? partCarsNorm(p) : [];
+    if (!cs.length) entries.push({ p, brand: 'Chưa phân loại xe', model: 'Chung', year: 'Chưa rõ năm', sys: p.system || 'Khác' });
+    else cs.forEach(c => entries.push({
+      p,
+      brand: c.brand || 'Chưa rõ hãng',
+      model: c.model || 'Chưa rõ model',
+      year: c.year || 'Chưa rõ năm',
+      sys: p.system || 'Khác'
+    }));
+  });
+  if (!entries.length) {
+    $('partList').innerHTML = '<p class="small" style="text-align:center">Chưa có phụ tùng. Bấm ＋ Thêm.</p>';
+    return;
+  }
+
+  let curE = entries;
+  if (pNav.brand) curE = curE.filter(e => e.brand.toLowerCase() === pNav.brand.toLowerCase());
+  if (pNav.model) curE = curE.filter(e => e.model.toLowerCase() === pNav.model.toLowerCase());
+  if (pNav.sys) curE = curE.filter(e => e.sys.toLowerCase() === pNav.sys.toLowerCase());
+
+  let navHtml = '';
+  if (pNav.brand) {
+    const crumbs = [`<span onclick="resetPStep(0)" style="cursor:pointer;color:#1565c0"><b>Hãng xe</b></span>`,
+      `<span onclick="resetPStep(1)" style="cursor:pointer;color:${pNav.model ? '#1565c0' : '#222'}"><b>${esc(pNav.brand)}</b></span>`];
+    if (pNav.model) crumbs.push(`<span onclick="resetPStep(2)" style="cursor:pointer;color:${pNav.sys ? '#1565c0' : '#222'}"><b>${esc(pNav.model)}</b></span>`);
+    if (pNav.sys) crumbs.push(`<b>${esc(pNav.sys)}</b>`);
+    const backLvl = pNav.sys ? 2 : pNav.model ? 1 : 0;
+    navHtml = `<div class="card" style="padding:10px;display:flex;align-items:center;gap:8px">
+      <button class="sec" style="width:auto;padding:6px 12px;margin:0" onclick="resetPStep(${backLvl})">← Quay lại</button>
+      <div class="small" style="flex:1">${crumbs.join(' › ')}</div>
+    </div>`;
+  }
+
+  if (pNav.brand && pNav.model && pNav.sys) {
+    const seen = new Set();
+    const parts = curE.map(e => e.p).filter(p => !seen.has(p.id) && seen.add(p.id));
+    $('partList').innerHTML = navHtml + (parts.map(renderPartCard).join('') || '<p class="small" style="text-align:center">Chưa có phụ tùng trong mục này. Bấm ＋ Thêm.</p>');
+    return;
+  }
+
+  const stepKey = !pNav.brand ? 'brand' : !pNav.model ? 'model' : 'sys';
+  const groups = new Map();
+  if (stepKey === 'sys') SYS_LIST.forEach(s => groups.set(s.toLowerCase(), { label: s, ids: new Set() }));
+  curE.forEach(e => {
+    const v = e[stepKey], lk = v.toLowerCase();
+    if (!groups.has(lk)) groups.set(lk, { label: v, ids: new Set() });
+    groups.get(lk).ids.add(e.p.id);
+  });
+
+  const icons = { 'động cơ': '⚙️', 'hộp số': '🔧', 'thân vỏ': '🚘', 'ắc quy': '🔋', 'điều hòa': '❄️', 'hệ thống thân xe': '🛠️' };
+  const title = { brand: 'Chọn Hãng xe', model: 'Chọn Model', year: 'Chọn Năm sản xuất', sys: 'Chọn Hệ thống / Nhóm phụ tùng' }[stepKey];
+  const stepIco = { brand: '🏭', model: '🚗', year: '📅' };
+  const cards = [...groups.values()].map(g => {
+    const ico = stepIco[stepKey] || icons[g.label.toLowerCase()] || '📦';
+    return `<div class="card" style="cursor:pointer;display:flex;align-items:center;gap:10px" onclick="pickPStep('${stepKey}','${g.label.replace(/'/g, "\\'")}')">
+      <div style="font-size:26px">${ico}</div>
+      <div style="flex:1"><b style="font-size:17px">${esc(g.label)}</b>
+      <div class="small">${g.ids.size} phụ tùng</div></div>
+      <span style="color:#1565c0;font-weight:700">›</span>
+    </div>`;
+  }).join('');
+  $('partList').innerHTML = `${navHtml}<div class="small" style="margin:6px 4px"><b>${title}</b></div>${cards}`;
+}
+
 function render() {
-  const q = $('q').value.toLowerCase();
-  const list = db.parts.filter(p =>
-    (p.name + ' ' + (p.code || '') + ' ' + (p.note || '') + ' ' + getCarList(p).map(carSearchTxt).join(' ') + ' ' + p.prices.map(x => shopName(x.shop) + ' ' + (x.code || '') + ' ' + (x.type || '')).join(' '))
-      .toLowerCase().includes(q) && (!$('vf').value || (p.cars || []).includes($('vf').value) || getCarList(p).some(c => carLabel(c).toLowerCase() === ((db.vehicles.find(v => v.id === $('vf').value) || {}).name || '').toLowerCase())));
-  $('partList').innerHTML = list.map(p => {
-    const n = p.prices.length;
-    const min = n ? Math.min(...p.prices.map(x => x.price)) : null;
-    const avg = n ? Math.round(p.prices.reduce((a, x) => a + x.price, 0) / n) : null;
-    const isOpen = openSet.has(p.id);
-    const rows = p.prices.slice().sort((a, b) => a.price - b.price).map(x => `
-      <div class="card ${x.price === min ? 'best' : ''}" style="margin:6px 0;padding:8px">
-        <span class="price">${money(x.price)}</span> ${x.price === min && n > 1 ? '⭐ rẻ nhất' : ''}<br>
-        <span onclick="openShop('${x.shop}')" style="cursor:pointer;color:#1565c0">🏪 <b>${esc(shopName(x.shop))}</b></span>
-        ${x.code ? `<div>🔖 Mã: <b>${esc(x.code)}</b></div>` : ''}
-        ${x.type ? `<div>🏷️ Loại: <b>${esc(x.type)}</b></div>` : ''}
-        ${x.note ? `<div class="small">${esc(x.note)}</div>` : ''}
-        <div class="row"><button class="sec" style="padding:6px" onclick="priceForm('${p.id}','${x.id}')">✏️ Sửa</button>
-        <button class="sec" style="padding:6px" onclick="delPrice('${p.id}','${x.id}')">Xóa giá</button></div>
-      </div>`).join('');
-    return `<div class="card">${p.img ? `<img src="${p.img}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px">` : ''}
-      <div onclick="toggle('${p.id}')" style="cursor:pointer">
-      <b style="font-size:17px">${esc(p.name)}</b>
-      ${carsTxt(p)}
-      ${n ? `<div>Giá trung bình: <span class="price">${money(avg)}</span></div><div class="small">${n} nơi bán · ${isOpen ? '▲ thu gọn' : '▼ bấm để xem các nơi mua'}</div>` : '<div class="small">Chưa có giá</div>'}
-      </div>
-      ${isOpen ? `${p.note ? `<div class="small">${esc(p.note)}</div>` : ''}${rows}
-      <div class="row"><button onclick="priceForm('${p.id}')">＋ Thêm giá</button>
-      <button class="sec" onclick="partForm('${p.id}')">Sửa</button>
-      <button class="del" onclick="delPart('${p.id}')">Xóa</button></div>` : ''}</div>`;
-  }).join('') || '<p class="small" style="text-align:center">Chưa có phụ tùng. Bấm ＋ Thêm.</p>';
+  updateQList();
+  const q = $('q').value.toLowerCase().trim();
+  if (!q && partMode === 'tree') {
+    renderPartsTree();
+  } else {
+    const list = db.parts.filter(p => {
+      if (qMode === 'eng') return getCarList(p).some(c => (typeof c === 'object' ? (c.engine || '') : c).toLowerCase().includes(q));
+      if (qMode === 'code') return ((p.code || '') + ' ' + p.prices.map(x => x.code || '').join(' ')).toLowerCase().includes(q);
+      if (qMode === 'name') return p.name.toLowerCase().includes(q);
+      return (p.name + ' ' + (p.system || '') + ' ' + (p.code || '') + ' ' + (p.note || '') + ' ' + getCarList(p).map(carSearchTxt).join(' ') + ' ' + p.prices.map(x => shopName(x.shop) + ' ' + (x.code || '') + ' ' + (x.type || '')).join(' '))
+        .toLowerCase().includes(q);
+    });
+    $('partList').innerHTML = list.map(renderPartCard).join('') || '<p class="small" style="text-align:center">Chưa có phụ tùng. Bấm ＋ Thêm.</p>';
+  }
 
   $('shopList').innerHTML = db.shops.map(s => {
     const open = shopOpen.has(s.id);
@@ -105,7 +225,7 @@ function render() {
 
 function modal(html) { $('form').innerHTML = html; $('modal').classList.remove('hide'); }
 function closeM() { $('modal').classList.add('hide'); }
-function openForm() { cur === 'shops' ? shopForm() : cur === 'vehicles' ? vehicleForm() : cur === 'kho' ? khoForm() : cur === 'bh' ? bhForm() : cur === 'kh' ? khForm() : partForm(); }
+function openForm() { cur === 'shops' ? shopForm() : cur === 'kho' ? khoForm() : cur === 'bh' ? bhForm() : cur === 'kh' ? khForm() : partForm(); }
 
 let tmpImg = '';
 function pickImg(e) {
@@ -195,13 +315,28 @@ function addCar() {
   $('f5a').value = ''; $('f5b').value = ''; $('f5c').value = ''; $('f5d').value = '';
   drawChips(); $('f5a').focus();
 }
+function sysOpts() {
+  const s = new Set(SYS_LIST);
+  db.parts.forEach(p => { if (p.system) s.add(p.system); });
+  return `<datalist id="sysl">${[...s].map(x => `<option value="${esc(x)}">`).join('')}</datalist>`;
+}
 function partForm(id) {
   const p = db.parts.find(x => x.id === id) || {};
   tmpImg = p.img || '';
   tmpCars = [...getCarList(p), ...(p.cars || []).map(c => (db.vehicles.find(v => v.id === c) || {}).name).filter(Boolean)];
+  if (!id && !tmpCars.length && partMode === 'tree' && pNav.brand && pNav.brand !== 'Chưa phân loại xe') {
+    tmpCars.push({
+      brand: pNav.brand !== 'Chưa rõ hãng' ? pNav.brand : '',
+      model: pNav.model && pNav.model !== 'Chưa rõ model' && pNav.model !== 'Chung' ? pNav.model : '',
+      year: '',
+      engine: ''
+    });
+  }
+  const defSys = !id && partMode === 'tree' && pNav.sys && pNav.sys !== 'Khác' ? pNav.sys : '';
   setTimeout(drawChips);
-  modal(`<b>${id ? 'Sửa' : 'Thêm'} phụ tùng</b>
+  modal(`<b>${id ? 'Sửa' : 'Thêm'} phụ tùng</b>${sysOpts()}
     <input id="f1" placeholder="Tên phụ tùng *" value="${esc(p.name)}">
+    <input id="f_sys" list="sysl" placeholder="Hệ thống (Động cơ, Hộp số, Thân vỏ, Ắc quy, Điều hòa...)" value="${esc(p.system || defSys)}">
     ${carBoxHtml()}
     <img id="prev" class="${tmpImg ? '' : 'hide'}" src="${tmpImg}" style="width:100%;border-radius:10px;margin-top:6px">
     <button class="sec" onclick="$('f4').click()">📷 Chụp / chọn ảnh</button>
@@ -220,7 +355,7 @@ function savePart(id) {
   let p = db.parts.find(x => x.id === id);
   if (!p) { p = { id: uid(), prices: [] }; db.parts.unshift(p); }
   addCar();
-  Object.assign(p, { name, note: $('f3').value.trim(), img: tmpImg, carList: tmpCars.slice(), carText: '', cars: [] });
+  Object.assign(p, { name, system: $('f_sys').value.trim(), note: $('f3').value.trim(), img: tmpImg, carList: tmpCars.slice(), carText: '', cars: [] });
   if (!id && $('n1') && Number($('n2').value)) {
     const sid = getShopId($('n1').value);
     if (sid) p.prices.push({ id: uid(), shop: sid, code: $('n4').value.trim(), type: $('n5').value.trim(), price: Number($('n2').value), note: '' });

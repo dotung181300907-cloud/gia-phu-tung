@@ -8,6 +8,8 @@ if (!db.bh) db.bh = [];
 });
 
 let tmpBhMap = {};
+const bhOpen = new Set();
+function toggleBH(id) { bhOpen.has(id) ? bhOpen.delete(id) : bhOpen.add(id); renderBH(); }
 function nowStr() {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   return `${p(d.getHours())}:${p(d.getMinutes())} ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
@@ -27,6 +29,7 @@ function renderBH() {
   $('bhList').innerHTML = list.map(b => {
     const items = getBhItems(b);
     const total = items.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0);
+    const isOpen = bhOpen.has(b.id);
     const itemsHtml = items.map((it, idx) => {
       const st = !it.end ? '' : (it.end >= today
         ? `<span style="color:#2e7d32;font-weight:700">🛡️ Còn BH đến ${it.end}</span>`
@@ -39,19 +42,25 @@ function renderBH() {
       </div>`;
     }).join('');
     const title = [b.plate, b.car].filter(Boolean).join(' · ') || 'Phiếu bảo hành';
-    return `<div class="card">${b.img ? `<img src="${b.img}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px">` : ''}
-      <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap">
-        <b style="font-size:17px">🚗 ${esc(title)}</b>
-        ${b.createdAt ? `<span class="small">🕒 ${esc(b.createdAt)}</span>` : ''}
+    return `<div class="card">
+      <div onclick="toggleBH('${b.id}')" style="cursor:pointer">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <b style="font-size:17px">🚗 ${esc(title)}</b>
+          ${b.createdAt ? `<span class="small">🕒 ${esc(b.createdAt)}</span>` : ''}
+        </div>
+        ${b.customer ? `<div>👤 Khách: <b>${esc(b.customer)}</b></div>` : ''}
+        ${b.phone ? `<div onclick="event.stopPropagation()">📞 <a href="tel:${esc(b.phone)}">${esc(b.phone)}</a></div>` : ''}
+        ${b.km !== undefined && b.km !== '' ? `<div>🛣️ KM: <b>${Number(b.km).toLocaleString('vi-VN')} km</b></div>` : ''}
+        ${total > 0 ? `<div>Tổng tiền: <span class="price">${money(total)}</span></div>` : ''}
+        <div class="small">${items.length} sản phẩm · ${isOpen ? '▲ thu gọn' : '▼ bấm để xem chi tiết'}</div>
       </div>
-      ${b.customer ? `<div>👤 Khách: <b>${esc(b.customer)}</b></div>` : ''}
-      ${b.phone ? `<div>📞 <a href="tel:${esc(b.phone)}">${esc(b.phone)}</a></div>` : ''}
-      ${b.km !== undefined && b.km !== '' ? `<div>🛣️ KM: <b>${Number(b.km).toLocaleString('vi-VN')} km</b></div>` : ''}
-      ${itemsHtml}
-      ${items.length > 0 && total > 0 ? `<div style="text-align:right;margin-top:4px">Tổng: <b style="color:#2e7d32">${money(total)}</b></div>` : ''}
-      ${b.note ? `<div class="small">${esc(b.note)}</div>` : ''}
-      <div class="row"><button class="sec" onclick="bhForm('${b.id}')">Sửa</button>
-      <button class="del" onclick="delBH('${b.id}')">Xóa</button></div></div>`;
+      ${isOpen ? `<div style="margin-top:8px">
+        ${b.img ? `<img src="${b.img}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin-bottom:6px">` : ''}
+        ${itemsHtml}
+        ${b.note ? `<div class="small">${esc(b.note)}</div>` : ''}
+        <div class="row"><button class="sec" onclick="bhForm('${b.id}')">Sửa</button>
+        <button class="del" onclick="delBH('${b.id}')">Xóa</button></div>
+      </div>` : ''}</div>`;
   }).join('') || '<p class="small" style="text-align:center">Chưa có phiếu bảo hành. Bấm ＋ Thêm.</p>';
 }
 

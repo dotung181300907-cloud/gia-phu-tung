@@ -33,19 +33,22 @@ a{color:#1565c0}
 <header id="title">Giá Phụ Tùng</header>
 <main>
 <section id="v-parts">
-  <select id="vf" class="hide"></select>
-  <input id="q" placeholder="🔍 Tìm phụ tùng / mã / xe / nơi mua...">
+  <input id="q" list="ql" placeholder="🔍 Tìm tất cả (tên, mã, động cơ, xe...)">
+  <datalist id="ql"></datalist>
+  <div class="row" style="margin:2px 0 4px">
+    <button id="qf-all" onclick="setQMode('all')" style="padding:6px 2px;font-size:12px">Tất cả</button>
+    <button id="qf-eng" class="sec" onclick="setQMode('eng')" style="padding:6px 2px;font-size:12px">⚙️ Động cơ</button>
+    <button id="qf-code" class="sec" onclick="setQMode('code')" style="padding:6px 2px;font-size:12px">🔖 Mã PT</button>
+    <button id="qf-name" class="sec" onclick="setQMode('name')" style="padding:6px 2px;font-size:12px">🔧 Tên PT</button>
+  </div>
+  <div class="row" style="margin:4px 0">
+    <button id="pm-tree" onclick="setPartMode('tree')" style="padding:8px">🚗 Theo Hãng / Model</button>
+    <button id="pm-all" class="sec" onclick="setPartMode('all')" style="padding:8px">📋 Tất cả phụ tùng</button>
+  </div>
   <div id="partList"></div>
 </section>
 <section id="v-shops" class="hide">
   <div id="shopList"></div>
-</section>
-<section id="v-vehicles" class="hide">
-  <div class="row">
-    <input id="vq" placeholder="🔍 Tìm xe (hãng, model, động cơ...)">
-    <input id="vy" placeholder="Năm SX" style="flex:0 0 100px">
-  </div>
-  <div id="vehicleList"></div>
 </section>
 <section id="v-kho" class="hide">
   <input id="kq" placeholder="🔍 Tìm trong kho theo tên / mã / xe...">
@@ -60,6 +63,15 @@ a{color:#1565c0}
   <div id="khList"></div>
 </section>
 <section id="v-more" class="hide">
+  <div class="card"><b>☁️ Đồng bộ Firebase (Xem chung nhiều máy)</b>
+    <div id="fbStatus" class="small" style="margin:6px 0">⚪ Chưa cấu hình Firebase</div>
+    <div class="small">Mã nhóm / cửa hàng (các máy nhập giống nhau để xem chung):</div>
+    <input id="fbRoom" placeholder="VD: chung" value="chung">
+    <div class="small">Cấu hình Firebase (dán đoạn firebaseConfig):</div>
+    <textarea id="fbCfgInput" rows="3" placeholder='{"apiKey":"...","projectId":"..."}'></textarea>
+    <button onclick="saveFbSettings()">💾 Lưu & Kết nối Firebase</button>
+    <button class="sec" onclick="pushToFirebase()">⬆️ Đẩy dữ liệu máy này lên Firebase</button>
+  </div>
   <div class="card"><b>Sao lưu dữ liệu</b>
     <button onclick="exportData()">⬇ Xuất file backup</button>
     <button class="sec" onclick="document.getElementById('imp').click()">⬆ Nhập file backup</button>
@@ -78,16 +90,18 @@ a{color:#1565c0}
 <nav>
   <button id="n-parts" class="on" onclick="tab('parts')">🔧<br>Phụ tùng</button>
   <button id="n-shops" onclick="tab('shops')">🏪<br>Nơi mua</button>
-  <button id="n-vehicles" onclick="tab('vehicles')">🚗<br>Xe</button>
   <button id="n-kho" onclick="tab('kho')">📦<br>Kho</button>
   <button id="n-bh" onclick="tab('bh')">🛡️<br>Bảo hành</button>
   <button id="n-kh" onclick="tab('kh')">👤<br>Khách</button>
   <button id="n-more" onclick="tab('more')">⚙️<br>Khác</button>
 </nav>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="app.js"></script>
 <script src="xe.js"></script>
 <script src="kho.js"></script>
 <script src="baohanh.js"></script>
 <script src="khachhang.js"></script>
+<script src="sync.js"></script>
 </body>
 </html>
