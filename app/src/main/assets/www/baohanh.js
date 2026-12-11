@@ -113,7 +113,7 @@ function drawBhPicker() {
       ${on ? `<div style="margin-top:6px;padding-top:6px;border-top:1px solid #eee">
         <div class="row">
           <div style="flex:0 0 85px"><div class="small">Số lượng</div><input type="number" min="1" inputmode="numeric" value="${it.qty ?? 1}" oninput="tmpBhMap['${p.id}'].qty=Number(this.value||1)"></div>
-          <div><div class="small">Giá (đồng)</div><input type="number" inputmode="numeric" placeholder="Giá" value="${it.price || ''}" oninput="tmpBhMap['${p.id}'].price=this.value?Number(this.value):''"></div>
+          <div><div class="small">Giá (đồng)</div><input type="text" inputmode="numeric" placeholder="Giá (VD: 100,000)" value="${it.price ? fmtNum(it.price) : ''}" oninput="onMoneyInput(this);tmpBhMap['${p.id}'].price=parseNum(this.value)||''"></div>
         </div>
         <div class="row">
           <div><div class="small">Ngày bắt đầu</div><input type="date" value="${it.start || ''}" onchange="tmpBhMap['${p.id}'].start=this.value"></div>

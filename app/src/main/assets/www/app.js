@@ -57,7 +57,25 @@ function openPart(id) { openSet.add(id); partMode = 'all'; setPartMode('all'); t
 const $ = id => document.getElementById(id);
 var save = () => { localStorage.setItem('pt_db', JSON.stringify(db)); render(); };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const money = n => Number(n).toLocaleString('vi-VN') + ' đ';
+const fmtNum = v => {
+  const d = String(v ?? '').replace(/\D/g, '');
+  return d ? d.replace(/\B(?=(\d{3})+(?!\d))/g, ',') : '';
+};
+const parseNum = v => Number(String(v ?? '').replace(/\D/g, '') || 0);
+function onMoneyInput(el) {
+  const pos = el.selectionStart || 0;
+  const digitsBefore = el.value.slice(0, pos).replace(/\D/g, '').length;
+  const formatted = fmtNum(el.value);
+  el.value = formatted;
+  let seen = 0, nextPos = formatted.length;
+  for (let i = 0; i < formatted.length; i++) {
+    if (/\d/.test(formatted[i])) seen++;
+    if (seen === digitsBefore) { nextPos = i + 1; break; }
+  }
+  if (digitsBefore === 0) nextPos = 0;
+  try { el.setSelectionRange(nextPos, nextPos); } catch {}
+}
+const money = n => fmtNum(Math.round(Number(n) || 0)) + ' đ';
 const esc = s => (s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const shopName = id => (db.shops.find(s => s.id === id) || { name: '(đã xóa)' }).name;
 
@@ -343,7 +361,7 @@ function partForm(id) {
     <input type="file" id="f4" class="hide" accept="image/*" onchange="pickImg(event)">
     ${id ? '' : `${shopOpts()}${typeOpts()}<b>Giá & nơi mua (tuỳ chọn)</b>
     <input id="n1" list="sl" placeholder="Nơi mua">
-    <input id="n2" type="number" inputmode="numeric" placeholder="Giá (đồng)">
+    <input id="n2" type="text" inputmode="numeric" placeholder="Giá (đồng) VD: 100,000" oninput="onMoneyInput(this)">
     <input id="n4" placeholder="Mã sản phẩm (của nơi này)">
     <input id="n5" list="tl" placeholder="Loại sản phẩm (VD: Chính hãng, OEM...)">`}
     <textarea id="f3" placeholder="Ghi chú">${esc(p.note)}</textarea>
@@ -356,9 +374,9 @@ function savePart(id) {
   if (!p) { p = { id: uid(), prices: [] }; db.parts.unshift(p); }
   addCar();
   Object.assign(p, { name, system: $('f_sys').value.trim(), note: $('f3').value.trim(), img: tmpImg, carList: tmpCars.slice(), carText: '', cars: [] });
-  if (!id && $('n1') && Number($('n2').value)) {
+  if (!id && $('n1') && parseNum($('n2').value)) {
     const sid = getShopId($('n1').value);
-    if (sid) p.prices.push({ id: uid(), shop: sid, code: $('n4').value.trim(), type: $('n5').value.trim(), price: Number($('n2').value), note: '' });
+    if (sid) p.prices.push({ id: uid(), shop: sid, code: $('n4').value.trim(), type: $('n5').value.trim(), price: parseNum($('n2').value), note: '' });
   }
   closeM(); save();
 }
@@ -368,7 +386,7 @@ function priceForm(pid, xid) {
   const x = (xid && db.parts.find(p => p.id === pid).prices.find(y => y.id === xid)) || {};
   modal(`<b>${xid ? 'Sửa' : 'Thêm'} giá ở nơi mua</b>${shopOpts()}${typeOpts()}
     <input id="g1" list="sl" placeholder="Nơi mua * (chọn hoặc gõ tên mới)" value="${x.shop ? esc(shopName(x.shop)) : ''}">
-    <input id="g2" type="number" inputmode="numeric" placeholder="Giá (đồng) *" value="${x.price || ''}">
+    <input id="g2" type="text" inputmode="numeric" placeholder="Giá (đồng) * VD: 100,000" value="${x.price ? fmtNum(x.price) : ''}" oninput="onMoneyInput(this)">
     <input id="g6" placeholder="Mã sản phẩm (của nơi này)" value="${esc(x.code)}">
     <input id="g7" list="tl" placeholder="Loại sản phẩm (VD: Chính hãng, OEM...)" value="${esc(x.type)}">
     <input id="g4" placeholder="Ghi chú" value="${esc(x.note)}">
@@ -376,7 +394,7 @@ function priceForm(pid, xid) {
     <button onclick="savePrice('${pid}','${xid || ''}')">Lưu</button></div>`);
 }
 function savePrice(pid, xid) {
-  const price = Number($('g2').value); if (!price) return alert('Nhập giá');
+  const price = parseNum($('g2').value); if (!price) return alert('Nhập giá');
   const sid = getShopId($('g1').value); if (!sid) return alert('Nhập nơi mua');
   const p = db.parts.find(x => x.id === pid);
   let x = p.prices.find(y => y.id === xid);
