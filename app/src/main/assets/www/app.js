@@ -63,17 +63,21 @@ const fmtNum = v => {
 };
 const parseNum = v => Number(String(v ?? '').replace(/\D/g, '') || 0);
 function onMoneyInput(el) {
-  const pos = el.selectionStart || 0;
-  const digitsBefore = el.value.slice(0, pos).replace(/\D/g, '').length;
-  const formatted = fmtNum(el.value);
+  const raw = el.value;
+  const formatted = fmtNum(raw);
+  if (formatted === raw) return;
+  const pos = typeof el.selectionStart === 'number' ? el.selectionStart : raw.length;
+  const atEnd = pos >= raw.length;
+  const digitsBefore = raw.slice(0, pos).replace(/\D/g, '').length;
   el.value = formatted;
-  let seen = 0, nextPos = formatted.length;
-  for (let i = 0; i < formatted.length; i++) {
-    if (/\d/.test(formatted[i])) seen++;
-    if (seen === digitsBefore) { nextPos = i + 1; break; }
+  if (!atEnd && digitsBefore > 0) {
+    let seen = 0, nextPos = formatted.length;
+    for (let i = 0; i < formatted.length; i++) {
+      if (/\d/.test(formatted[i])) seen++;
+      if (seen === digitsBefore) { nextPos = i + 1; break; }
+    }
+    try { el.setSelectionRange(nextPos, nextPos); } catch {}
   }
-  if (digitsBefore === 0) nextPos = 0;
-  try { el.setSelectionRange(nextPos, nextPos); } catch {}
 }
 const money = n => fmtNum(Math.round(Number(n) || 0)) + ' đ';
 const esc = s => (s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -361,7 +365,7 @@ function partForm(id) {
     <input type="file" id="f4" class="hide" accept="image/*" onchange="pickImg(event)">
     ${id ? '' : `${shopOpts()}${typeOpts()}<b>Giá & nơi mua (tuỳ chọn)</b>
     <input id="n1" list="sl" placeholder="Nơi mua">
-    <input id="n2" type="text" inputmode="numeric" placeholder="Giá (đồng) VD: 100,000" oninput="onMoneyInput(this)">
+    <input id="n2" type="text" inputmode="numeric" placeholder="Giá (đồng) VD: 100,000" oninput="onMoneyInput(this)" onkeyup="onMoneyInput(this)">
     <input id="n4" placeholder="Mã sản phẩm (của nơi này)">
     <input id="n5" list="tl" placeholder="Loại sản phẩm (VD: Chính hãng, OEM...)">`}
     <textarea id="f3" placeholder="Ghi chú">${esc(p.note)}</textarea>
@@ -386,7 +390,7 @@ function priceForm(pid, xid) {
   const x = (xid && db.parts.find(p => p.id === pid).prices.find(y => y.id === xid)) || {};
   modal(`<b>${xid ? 'Sửa' : 'Thêm'} giá ở nơi mua</b>${shopOpts()}${typeOpts()}
     <input id="g1" list="sl" placeholder="Nơi mua * (chọn hoặc gõ tên mới)" value="${x.shop ? esc(shopName(x.shop)) : ''}">
-    <input id="g2" type="text" inputmode="numeric" placeholder="Giá (đồng) * VD: 100,000" value="${x.price ? fmtNum(x.price) : ''}" oninput="onMoneyInput(this)">
+    <input id="g2" type="text" inputmode="numeric" placeholder="Giá (đồng) * VD: 100,000" value="${x.price ? fmtNum(x.price) : ''}" oninput="onMoneyInput(this)" onkeyup="onMoneyInput(this)">
     <input id="g6" placeholder="Mã sản phẩm (của nơi này)" value="${esc(x.code)}">
     <input id="g7" list="tl" placeholder="Loại sản phẩm (VD: Chính hãng, OEM...)" value="${esc(x.type)}">
     <input id="g4" placeholder="Ghi chú" value="${esc(x.note)}">
@@ -446,4 +450,11 @@ function importData(e) {
   r.readAsText(e.target.files[0]);
 }
 $('q').oninput = render;
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) {
+  if (window.AndroidBridge) {
+    navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister()));
+    if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k)));
+  } else {
+    navigator.serviceWorker.register('sw.js');
+  }
+}
