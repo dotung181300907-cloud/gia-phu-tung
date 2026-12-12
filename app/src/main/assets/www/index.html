@@ -33,16 +33,8 @@ a{color:#1565c0}
 <header id="title">Giá Phụ Tùng</header>
 <main>
 <section id="v-parts">
-  <input id="q" list="ql" placeholder="🔍 Tìm tất cả (tên, mã, động cơ, xe...)">
-  <datalist id="ql"></datalist>
-  <div class="row" style="margin:2px 0 4px">
-    <button id="qf-all" onclick="setQMode('all')" style="padding:6px 2px;font-size:12px">Tất cả</button>
-    <button id="qf-eng" class="sec" onclick="setQMode('eng')" style="padding:6px 2px;font-size:12px">⚙️ Động cơ</button>
-    <button id="qf-code" class="sec" onclick="setQMode('code')" style="padding:6px 2px;font-size:12px">🔖 Mã PT</button>
-    <button id="qf-name" class="sec" onclick="setQMode('name')" style="padding:6px 2px;font-size:12px">🔧 Tên PT</button>
-  </div>
   <div class="row" style="margin:4px 0">
-    <button id="pm-tree" onclick="setPartMode('tree')" style="padding:8px">🚗 Theo Hãng / Model</button>
+    <button id="pm-tree" onclick="setPartMode('tree')" style="padding:8px">🚗 Theo Hãng / Model / Năm</button>
     <button id="pm-all" class="sec" onclick="setPartMode('all')" style="padding:8px">📋 Tất cả phụ tùng</button>
   </div>
   <div id="partList"></div>
@@ -50,16 +42,12 @@ a{color:#1565c0}
 <section id="v-shops" class="hide">
   <div id="shopList"></div>
 </section>
-<section id="v-kho" class="hide">
-  <input id="kq" placeholder="🔍 Tìm trong kho theo tên / mã / xe...">
-  <div id="khoList"></div>
-</section>
 <section id="v-bh" class="hide">
-  <input id="bq" placeholder="🔍 Tìm biển số / khách hàng / SĐT / xe / sản phẩm...">
+  <input id="bq" type="tel" inputmode="numeric" placeholder="🔍 Chỉ nhập số điện thoại..." oninput="this.value=this.value.replace(/\D/g,'')">
   <div id="bhList"></div>
 </section>
 <section id="v-kh" class="hide">
-  <input id="khq" placeholder="🔍 Tìm khách hàng (họ tên, SĐT, biển số...)">
+  <input id="khq" type="tel" inputmode="numeric" placeholder="🔍 Chỉ nhập số điện thoại..." oninput="this.value=this.value.replace(/\D/g,'')">
   <div id="khList"></div>
 </section>
 <section id="v-more" class="hide">
@@ -79,7 +67,7 @@ a{color:#1565c0}
     <button class="sec" onclick="exportCSV()">📄 Xuất CSV (mở bằng Excel)</button>
   </div>
   <p class="small">Dữ liệu lưu ngay trên điện thoại. Nên xuất backup thường xuyên.</p>
-  <p class="small">Phiên bản: <b>v1.3</b></p>
+  <p class="small">Phiên bản: <b>v1.4</b></p>
 </section>
 </main>
 <button class="fab" id="fab" onclick="openForm()">＋ Thêm</button>
@@ -91,18 +79,16 @@ a{color:#1565c0}
 <nav>
   <button id="n-parts" class="on" onclick="tab('parts')">🔧<br>Phụ tùng</button>
   <button id="n-shops" onclick="tab('shops')">🏪<br>Nơi mua</button>
-  <button id="n-kho" onclick="tab('kho')">📦<br>Kho</button>
-  <button id="n-bh" onclick="tab('bh')">🛡️<br>Bảo hành</button>
+  <button id="n-bh" onclick="tab('bh')">🧾<br>Hóa đơn</button>
   <button id="n-kh" onclick="tab('kh')">👤<br>Khách</button>
   <button id="n-more" onclick="tab('more')">⚙️<br>Khác</button>
 </nav>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="app.js?v=1.3"></script>
-<script src="xe.js?v=1.3"></script>
-<script src="kho.js?v=1.3"></script>
-<script src="baohanh.js?v=1.3"></script>
-<script src="khachhang.js?v=1.3"></script>
-<script src="sync.js?v=1.3"></script>
+<script src="app.js?v=1.4"></script>
+<script src="xe.js?v=1.4"></script>
+<script src="baohanh.js?v=1.4"></script>
+<script src="khachhang.js?v=1.4"></script>
+<script src="sync.js?v=1.4"></script>
 </body>
 </html>

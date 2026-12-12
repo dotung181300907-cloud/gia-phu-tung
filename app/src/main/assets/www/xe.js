@@ -25,7 +25,21 @@ function normCar(c) {
     engine: (c.engine || '').trim() || 'Chưa rõ động cơ'
   };
 }
+function expandYears(y) {
+  const s = String(y || '').trim();
+  const m = s.match(/^(\d{4})\s*-\s*(\d{4})$/);
+  if (!m) return [s || 'Chưa rõ năm'];
+  const a = Math.min(Number(m[1]), Number(m[2])), b = Math.max(Number(m[1]), Number(m[2]));
+  if (b - a > 50) return [s];
+  const out = [];
+  for (let i = a; i <= b; i++) out.push(String(i));
+  return out;
+}
 function partCarsNorm(p) {
   const names = (p.cars || []).map(id => (db.vehicles.find(v => v.id === id) || {}).name).filter(Boolean);
-  return [...getCarList(p), ...names].map(normCar);
+  const out = [];
+  [...getCarList(p), ...names].map(normCar).forEach(c => {
+    expandYears(c.year).forEach(yr => out.push({ ...c, year: yr }));
+  });
+  return out;
 }

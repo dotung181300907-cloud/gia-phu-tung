@@ -35,20 +35,16 @@ function invoicesOfCustomer(c) {
 }
 
 function renderKH() {
-  const q = ($('khq') ? $('khq').value : '').toLowerCase().trim();
+  const q = ($('khq') ? $('khq').value : '').replace(/\D/g, '');
   const today = new Date().toISOString().slice(0, 10);
-  const list = allCustomersMerged().filter(c => {
-    const invs = invoicesOfCustomer(c);
-    const txt = [c.name, c.phone, c.note, ...invs.map(b => (b.plate || '') + ' ' + (b.car || ''))].join(' ').toLowerCase();
-    return !q || txt.includes(q);
-  });
+  const list = allCustomersMerged().filter(c => !q || (c.phone || '').replace(/\D/g, '').includes(q));
   $('khList').innerHTML = list.map(c => {
     const invs = invoicesOfCustomer(c);
     const open = khOpen.has(c.key);
     const invHtml = invs.map(b => {
       const items = getBhItems(b);
       const total = items.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0);
-      const title = [b.plate, b.car].filter(Boolean).join(' · ') || 'Hóa đơn bảo hành';
+      const title = [b.plate, b.car].filter(Boolean).join(' · ') || 'Hóa đơn';
       const itemsTxt = items.map((it, idx) => {
         const st = !it.end ? '' : (it.end >= today
           ? `<span style="color:#2e7d32">🛡️ đến ${it.end}</span>`
@@ -69,7 +65,7 @@ function renderKH() {
           <span class="small">✏️</span>
         </div>
       </div>`;
-    }).join('') || '<div class="small">Chưa có hóa đơn bảo hành nào</div>';
+    }).join('') || '<div class="small">Chưa có hóa đơn nào</div>';
 
     return `<div class="card">
       <div onclick="toggleKH('${c.key.replace(/'/g, "\\'")}')" style="cursor:pointer">
@@ -79,12 +75,12 @@ function renderKH() {
         </div>
         ${c.phone ? `<div onclick="event.stopPropagation()">📞 <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></div>` : ''}
         ${c.note ? `<div class="small">${esc(c.note)}</div>` : ''}
-        <div class="small">${invs.length} hóa đơn bảo hành · ${open ? '▲ thu gọn' : '▼ bấm để xem hóa đơn'}</div>
+        <div class="small">${invs.length} hóa đơn · ${open ? '▲ thu gọn' : '▼ bấm để xem hóa đơn'}</div>
       </div>
       ${open ? `<div style="margin-top:8px">${invHtml}</div>
       ${c.id ? `<div class="row"><button class="del" onclick="delKH('${c.id}')">Xóa khách hàng</button></div>` : ''}` : ''}
     </div>`;
-  }).join('') || '<p class="small" style="text-align:center">Chưa có khách hàng. Bấm ＋ Thêm hoặc tạo phiếu bên Bảo hành.</p>';
+  }).join('') || '<p class="small" style="text-align:center">Chưa có khách hàng. Bấm ＋ Thêm hoặc tạo bên Hóa đơn.</p>';
 }
 
 function khForm(id, defName, defPhone) {
@@ -106,7 +102,7 @@ function saveKH(id) {
 }
 
 function delKH(id) {
-  if (confirm('Xóa khách hàng này? (hóa đơn bảo hành vẫn giữ lại)')) {
+  if (confirm('Xóa khách hàng này? (hóa đơn vẫn giữ lại)')) {
     db.customers = db.customers.filter(x => x.id !== id);
     save();
   }

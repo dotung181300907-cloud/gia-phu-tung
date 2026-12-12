@@ -7,7 +7,7 @@ const DEFAULT_FB_CFG = {
   messagingSenderId: "353847131880",
   appId: "1:353847131880:web:69ef6f6101e7cce43ad35d"
 };
-const COLS = ['parts', 'shops', 'kho', 'bh', 'customers', 'vehicles'];
+const COLS = ['parts', 'shops', 'bh', 'customers', 'vehicles'];
 let fbDb = null, fbUnsubs = [], prevSnap = {}, fbReady = false;
 
 function getFbCfg() {
