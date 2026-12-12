@@ -46,21 +46,23 @@ function renderKH() {
       const total = items.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0);
       const title = [b.plate, b.car].filter(Boolean).join(' · ') || 'Hóa đơn';
       const itemsTxt = items.map((it, idx) => {
-        const st = !it.end ? '' : (it.end >= today
-          ? `<span style="color:#2e7d32">🛡️ đến ${it.end}</span>`
-          : `<span style="color:#c62828">⚠️ hết ${it.end}</span>`);
+        const endDate = typeof getItemEndDate === 'function' ? getItemEndDate(it) : (it.end || '');
+        const st = !endDate ? '' : (endDate >= today
+          ? `<span style="color:#2e7d32">🛡️ đến ${endDate}</span>`
+          : `<span style="color:#c62828">⚠️ hết ${endDate}</span>`);
         const qt = it.qty && Number(it.qty) > 1 ? ` × ${it.qty}` : '';
         return `<div class="small">${idx + 1}. <b>${esc(it.name)}${qt}</b>${it.price ? ` · ${money(it.price)}` : ''} ${st}</div>`;
       }).join('');
+      const thumb = (typeof getBhImgs === 'function' ? getBhImgs(b)[0] : b.img) || (typeof getBhPayImgs === 'function' ? getBhPayImgs(b)[0] : b.payImg) || '';
       return `<div class="card" style="margin:6px 0;padding:10px;background:#fafbfd" onclick="event.stopPropagation();bhForm('${b.id}')">
         <div style="display:flex;align-items:center;gap:8px">
-          ${b.img ? `<img src="${b.img}" style="width:48px;height:48px;object-fit:cover;border-radius:8px">` : ''}
+          ${thumb ? `<img src="${thumb}" style="width:48px;height:48px;object-fit:cover;border-radius:8px">` : ''}
           <div style="flex:1">
             <b>🚗 ${esc(title)}</b>
             ${b.createdAt ? `<span class="small"> · 🕒 ${esc(b.createdAt)}</span>` : ''}
             ${b.km !== undefined && b.km !== '' ? `<span class="small"> · ${Number(b.km).toLocaleString('vi-VN')} km</span>` : ''}
             ${itemsTxt}
-            ${total > 0 ? `<div>Tổng: <b style="color:#2e7d32">${money(total)}</b></div>` : ''}
+            ${total > 0 ? `<div>Tổng: <b style="color:#2e7d32">${money(total)}</b> · ${b.paid ? '<span style="color:#2e7d32;font-weight:700">✅ Đã thanh toán</span>' : '<span style="color:#c62828;font-weight:700">⏳ Chưa thanh toán</span>'}</div>` : `<div>${b.paid ? '<span style="color:#2e7d32;font-weight:700">✅ Đã thanh toán</span>' : '<span style="color:#c62828;font-weight:700">⏳ Chưa thanh toán</span>'}</div>`}
           </div>
           <span class="small">✏️</span>
         </div>

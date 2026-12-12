@@ -79,27 +79,30 @@ function tab(t) {
 
 function renderPartCard(p) {
   const n = p.prices.length;
-  const min = n ? Math.min(...p.prices.map(x => x.price)) : null;
-  const avg = n ? Math.round(p.prices.reduce((a, x) => a + x.price, 0) / n) : null;
+  const min = n ? Math.min(...p.prices.map(x => Number(x.price) || 0)) : null;
   const isOpen = openSet.has(p.id);
-  const rows = p.prices.slice().sort((a, b) => a.price - b.price).map(x => `
-    <div class="card ${x.price === min ? 'best' : ''}" style="margin:6px 0;padding:8px">
-      <span class="price">${money(x.price)}</span> ${x.price === min && n > 1 ? '⭐ rẻ nhất' : ''}<br>
+  const rows = p.prices.slice().sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0)).map(x => {
+    const px = Number(x.price) || 0;
+    const rowNote = x.note || p.note || '';
+    return `
+    <div class="card ${px === min ? 'best' : ''}" style="margin:6px 0;padding:8px">
+      <span class="price">${money(x.price)}</span> ${px === min && n > 1 ? '⭐ rẻ nhất' : ''}<br>
       <span onclick="openShop('${x.shop}')" style="cursor:pointer;color:#1565c0">🏪 <b>${esc(shopName(x.shop))}</b></span>
       ${x.code ? `<div>🔖 Mã: <b>${esc(x.code)}</b></div>` : ''}
       ${x.type ? `<div>🏷️ Loại: <b>${esc(x.type)}</b></div>` : ''}
-      ${x.note ? `<div class="small">${esc(x.note)}</div>` : ''}
+      ${rowNote ? `<div>📝 Ghi chú: <span class="small" style="color:#444">${esc(rowNote)}</span></div>` : ''}
       <div class="row"><button class="sec" style="padding:6px" onclick="priceForm('${p.id}','${x.id}')">✏️ Sửa</button>
       <button class="sec" style="padding:6px" onclick="delPrice('${p.id}','${x.id}')">Xóa giá</button></div>
-    </div>`).join('');
+    </div>`;
+  }).join('');
   return `<div class="card">${p.img ? `<img src="${p.img}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px">` : ''}
     <div onclick="toggle('${p.id}')" style="cursor:pointer">
     <b style="font-size:17px">${esc(p.name)}</b>
     ${p.system ? `<div class="small">⚙️ Hệ thống: <b>${esc(p.system)}</b></div>` : ''}
     ${carsTxt(p)}
-    ${n ? `<div>Giá trung bình: <span class="price">${money(avg)}</span></div><div class="small">${n} nơi bán · ${isOpen ? '▲ thu gọn' : '▼ bấm để xem các nơi mua'}</div>` : '<div class="small">Chưa có giá</div>'}
+    ${n ? `<div>Giá thấp nhất: <span class="price">${money(min)}</span></div><div class="small">${n} nơi bán · ${isOpen ? '▲ thu gọn' : '▼ bấm để xem các nơi mua'}</div>` : '<div class="small">Chưa có giá</div>'}
     </div>
-    ${isOpen ? `${p.note ? `<div class="small">${esc(p.note)}</div>` : ''}${rows}
+    ${isOpen ? `${rows}${!n && p.note ? `<div class="small" style="margin:4px 0">📝 Ghi chú: ${esc(p.note)}</div>` : ''}
     <div class="row"><button onclick="priceForm('${p.id}')">＋ Thêm giá</button>
     <button class="sec" onclick="partForm('${p.id}')">Sửa</button>
     <button class="del" onclick="delPart('${p.id}')">Xóa</button></div>` : ''}</div>`;
@@ -192,22 +195,26 @@ function render() {
     const open = shopOpen.has(s.id);
     const items = db.parts.filter(p => p.prices.some(x => x.shop === s.id));
     const rows = items.map(p => {
-      const min = Math.min(...p.prices.map(x => x.price));
-      return p.prices.filter(x => x.shop === s.id).map(x => `
-        <div class="card ${x.price === min && p.prices.length > 1 ? 'best' : ''}" style="margin:6px 0;padding:10px;background:#fafbfd;cursor:pointer" onclick="openPart('${p.id}')">
+      const min = Math.min(...p.prices.map(x => Number(x.price) || 0));
+      return p.prices.filter(x => x.shop === s.id).sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0)).map(x => {
+        const px = Number(x.price) || 0;
+        const rowNote = x.note || p.note || '';
+        return `
+        <div class="card ${px === min && p.prices.length > 1 ? 'best' : ''}" style="margin:6px 0;padding:10px;background:#fafbfd;cursor:pointer" onclick="openPart('${p.id}')">
           <div style="display:flex;gap:10px;align-items:center">
             ${p.img ? `<img src="${p.img}" style="width:56px;height:56px;object-fit:cover;border-radius:8px">` : ''}
             <div style="flex:1">
               <b>${esc(p.name)}</b>
               ${carsTxt(p)}
-              <div><b style="color:#2e7d32">${money(x.price)}</b> ${x.price === min && p.prices.length > 1 ? '⭐ rẻ nhất' : ''}</div>
+              <div><b style="color:#2e7d32">${money(x.price)}</b> ${px === min && p.prices.length > 1 ? '⭐ rẻ nhất' : ''}</div>
               ${x.code ? `<div class="small">🔖 Mã: <b>${esc(x.code)}</b></div>` : ''}
               ${x.type ? `<div class="small">🏷️ Loại: <b>${esc(x.type)}</b></div>` : ''}
-              ${x.note ? `<div class="small">${esc(x.note)}</div>` : ''}
+              ${rowNote ? `<div class="small">📝 Ghi chú: ${esc(rowNote)}</div>` : ''}
             </div>
             <button class="sec" style="width:auto;padding:8px 10px" onclick="event.stopPropagation();priceForm('${p.id}','${x.id}')">✏️</button>
           </div>
-        </div>`).join('');
+        </div>`;
+      }).join('');
     }).join('') || '<div class="small">Chưa có phụ tùng nào ở nơi này</div>';
     return `<div class="card">
       <div onclick="toggleShop('${s.id}')" style="cursor:pointer">
@@ -414,14 +421,14 @@ function partForm(id) {
       <button id="btnDelImg" class="del ${tmpImg ? '' : 'hide'}" style="flex:0 0 115px" onclick="clearImg()">✕ Bỏ ảnh</button>
     </div>
     <input type="file" id="f4" class="hide" accept="image/*" onchange="pickImg(event)">
-    ${id ? '' : `<b>Giá & nơi mua (tuỳ chọn)</b>
+    ${id ? (!p.prices || !p.prices.length ? `<textarea id="f3" placeholder="Ghi chú">${esc(p.note)}</textarea>` : '') : `<b>Giá & nơi mua (tuỳ chọn)</b>
     <input id="n1" placeholder="Nơi mua (chọn hoặc gõ tên mới)" oninput="drawShopBtns('n1','n1Btns')">
     <div id="n1Btns" style="display:flex;flex-wrap:wrap;gap:5px;margin:2px 0"></div>
     <input id="n2" type="text" inputmode="numeric" placeholder="Giá (đồng) VD: 100,000" oninput="onMoneyInput(this)" onkeyup="onMoneyInput(this)">
     <input id="n4" placeholder="Mã sản phẩm (của nơi này)">
     <input id="n5" placeholder="Loại sản phẩm (chọn hoặc tự gõ)" oninput="drawTypeBtns('n5','n5Btns')">
-    <div id="n5Btns" style="display:flex;flex-wrap:wrap;gap:5px;margin:2px 0"></div>`}
-    <textarea id="f3" placeholder="Ghi chú">${esc(p.note)}</textarea>
+    <div id="n5Btns" style="display:flex;flex-wrap:wrap;gap:5px;margin:2px 0"></div>
+    <textarea id="f3" placeholder="Ghi chú">${esc(p.note)}</textarea>`}
     <div class="row"><button class="sec" onclick="closeM()">Hủy</button>
     <button onclick="savePart('${id || ''}')">Lưu</button></div>`);
 }
@@ -430,17 +437,21 @@ function savePart(id) {
   let p = db.parts.find(x => x.id === id);
   if (!p) { p = { id: uid(), prices: [] }; db.parts.unshift(p); }
   addCar();
-  Object.assign(p, { name, system: $('f_sys').value.trim(), note: $('f3').value.trim(), img: tmpImg, carList: tmpCars.slice(), carText: '', cars: [] });
-  if (!id && $('n1') && parseNum($('n2').value)) {
+  const noteVal = $('f3') ? $('f3').value.trim() : (p.note || '');
+  const hasNewPrice = !id && $('n1') && parseNum($('n2').value) && $('n1').value.trim();
+  Object.assign(p, { name, system: $('f_sys').value.trim(), note: hasNewPrice ? '' : noteVal, img: tmpImg, carList: tmpCars.slice(), carText: '', cars: [] });
+  if (hasNewPrice) {
     const sid = getShopId($('n1').value);
-    if (sid) p.prices.push({ id: uid(), shop: sid, code: $('n4').value.trim(), type: $('n5').value.trim(), price: parseNum($('n2').value), note: '' });
+    if (sid) p.prices.push({ id: uid(), shop: sid, code: $('n4').value.trim(), type: $('n5').value.trim(), price: parseNum($('n2').value), note: noteVal });
   }
   closeM(); save();
 }
 function delPart(id) { if (confirm('Xóa phụ tùng này?')) { db.parts = db.parts.filter(x => x.id !== id); save(); } }
 
 function priceForm(pid, xid) {
-  const x = (xid && db.parts.find(p => p.id === pid).prices.find(y => y.id === xid)) || {};
+  const p = db.parts.find(z => z.id === pid) || { prices: [] };
+  const x = (xid && p.prices.find(y => y.id === xid)) || {};
+  const initNote = x.note || (xid ? (p.note || '') : '');
   setTimeout(() => { drawShopBtns('g1', 'g1Btns'); drawTypeBtns('g7', 'g7Btns'); });
   modal(`<b>${xid ? 'Sửa' : 'Thêm'} giá ở nơi mua</b>
     <input id="g1" placeholder="Nơi mua * (chọn hoặc gõ tên mới)" value="${x.shop ? esc(shopName(x.shop)) : ''}" oninput="drawShopBtns('g1','g1Btns')">
@@ -449,7 +460,7 @@ function priceForm(pid, xid) {
     <input id="g6" placeholder="Mã sản phẩm (của nơi này)" value="${esc(x.code)}">
     <input id="g7" placeholder="Loại sản phẩm (chọn hoặc tự gõ)" value="${esc(x.type)}" oninput="drawTypeBtns('g7','g7Btns')">
     <div id="g7Btns" style="display:flex;flex-wrap:wrap;gap:5px;margin:2px 0"></div>
-    <input id="g4" placeholder="Ghi chú" value="${esc(x.note)}">
+    <textarea id="g4" placeholder="Ghi chú">${esc(initNote)}</textarea>
     <div class="row"><button class="sec" onclick="closeM()">Hủy</button>
     <button onclick="savePrice('${pid}','${xid || ''}')">Lưu</button></div>`);
 }
@@ -460,6 +471,10 @@ function savePrice(pid, xid) {
   let x = p.prices.find(y => y.id === xid);
   if (!x) { x = { id: uid() }; p.prices.push(x); }
   Object.assign(x, { shop: sid, code: $('g6').value.trim(), type: $('g7').value.trim(), price, note: $('g4').value.trim() });
+  if (p.note) {
+    p.prices.forEach(y => { if (y !== x && !y.note) y.note = p.note; });
+    p.note = '';
+  }
   closeM(); save();
 }
 function delPrice(pid, id) { const p = db.parts.find(x => x.id === pid); p.prices = p.prices.filter(x => x.id !== id); save(); }
