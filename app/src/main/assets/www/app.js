@@ -3,6 +3,7 @@ let cur = 'parts';
 const SYS_RENAME = { 'thân vỏ': 'Phanh và Gầm', 'ắc quy': 'Thân vỏ động cơ', 'hệ thống thân xe': 'Hệ thống điện thân xe' };
 db.parts.forEach(p => {
   if (p.code) { p.prices.forEach(x => { if (!x.code) x.code = p.code; }); if (p.prices.length) delete p.code; }
+  if (p.img && p.prices.length) { p.prices.forEach(x => { if (!x.img) x.img = p.img; }); delete p.img; }
   if (p.system && SYS_RENAME[p.system.trim().toLowerCase()]) p.system = SYS_RENAME[p.system.trim().toLowerCase()];
   if (p.carList) {
     const hasObj = p.carList.some(c => typeof c === 'object');
@@ -86,10 +87,12 @@ function renderPartCard(p) {
   const rows = p.prices.slice().sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0)).map(x => {
     const px = Number(x.price) || 0;
     const rowNote = x.note || p.note || '';
+    const rowImg = x.img || p.img || '';
     return `
     <div class="card ${px === min ? 'best' : ''}" style="margin:6px 0;padding:8px">
       <span class="price">${money(x.price)}</span> ${px === min && n > 1 ? '⭐ rẻ nhất' : ''}<br>
       <span onclick="openShop('${x.shop}')" style="cursor:pointer;color:#1565c0">🏪 <b>${esc(shopName(x.shop))}</b></span>
+      ${rowImg ? `<img src="${rowImg}" onclick="if(typeof viewPhoto==='function')viewPhoto(this.src)" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin:6px 0;cursor:pointer;display:block">` : ''}
       ${x.code ? `<div>🔖 Mã: <b>${esc(x.code)}</b></div>` : ''}
       ${x.type ? `<div>🏷️ Loại: <b>${esc(x.type)}</b></div>` : ''}
       ${rowNote ? `<div>📝 Ghi chú: <span class="small" style="color:#444">${esc(rowNote)}</span></div>` : ''}
@@ -97,14 +100,14 @@ function renderPartCard(p) {
       <button class="sec" style="padding:6px" onclick="delPrice('${p.id}','${x.id}')">Xóa giá</button></div>
     </div>`;
   }).join('');
-  return `<div class="card">${p.img ? `<img src="${p.img}" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px">` : ''}
+  return `<div class="card">
     <div onclick="toggle('${p.id}')" style="cursor:pointer">
     <b style="font-size:17px">${esc(p.name)}</b>
     ${p.system ? `<div class="small">⚙️ Hệ thống: <b>${esc(p.system)}</b></div>` : ''}
     ${carsTxt(p)}
     ${n ? `<div>Giá thấp nhất: <span class="price">${money(min)}</span></div><div class="small">${n} nơi bán · ${isOpen ? '▲ thu gọn' : '▼ bấm để xem các nơi mua'}</div>` : '<div class="small">Chưa có giá</div>'}
     </div>
-    ${isOpen ? `${rows}${!n && p.note ? `<div class="small" style="margin:4px 0">📝 Ghi chú: ${esc(p.note)}</div>` : ''}
+    ${isOpen ? `${rows}${!n && p.img ? `<img src="${p.img}" onclick="if(typeof viewPhoto==='function')viewPhoto(this.src)" style="width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin:6px 0;cursor:pointer;display:block">` : ''}${!n && p.note ? `<div class="small" style="margin:4px 0">📝 Ghi chú: ${esc(p.note)}</div>` : ''}
     <div class="row"><button onclick="priceForm('${p.id}')">＋ Thêm giá</button>
     <button class="sec" onclick="partForm('${p.id}')">Sửa</button>
     <button class="del" onclick="delPart('${p.id}')">Xóa</button></div>` : ''}</div>`;
@@ -201,10 +204,11 @@ function render() {
       return p.prices.filter(x => x.shop === s.id).sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0)).map(x => {
         const px = Number(x.price) || 0;
         const rowNote = x.note || p.note || '';
+        const rowImg = x.img || p.img || '';
         return `
         <div class="card ${px === min && p.prices.length > 1 ? 'best' : ''}" style="margin:6px 0;padding:10px;background:#fafbfd;cursor:pointer" onclick="openPart('${p.id}')">
           <div style="display:flex;gap:10px;align-items:center">
-            ${p.img ? `<img src="${p.img}" style="width:56px;height:56px;object-fit:cover;border-radius:8px">` : ''}
+            ${rowImg ? `<img src="${rowImg}" style="width:56px;height:56px;object-fit:cover;border-radius:8px">` : ''}
             <div style="flex:1">
               <b>${esc(p.name)}</b>
               ${carsTxt(p)}
@@ -254,12 +258,24 @@ function pickImg(e) {
     if ($('btnDelImg')) $('btnDelImg').classList.remove('hide');
   }; img.src = r.result; };
   r.readAsDataURL(file);
+  e.target.value = '';
 }
 function clearImg() {
   tmpImg = '';
   if ($('prev')) { $('prev').src = ''; $('prev').classList.add('hide'); }
   if ($('f4')) $('f4').value = '';
+  if ($('f4_cam')) $('f4_cam').value = '';
   if ($('btnDelImg')) $('btnDelImg').classList.add('hide');
+}
+function imgPickerHtml() {
+  return `<img id="prev" class="${tmpImg ? '' : 'hide'}" src="${tmpImg}" style="width:100%;border-radius:10px;margin-top:6px">
+    <div class="row">
+      <button class="sec" onclick="$('f4_cam').click()">📷 Chụp ảnh</button>
+      <button class="sec" onclick="$('f4').click()">🖼️ Chọn ảnh</button>
+      <button id="btnDelImg" class="del ${tmpImg ? '' : 'hide'}" style="flex:0 0 72px" onclick="clearImg()">✕ Bỏ</button>
+    </div>
+    <input type="file" id="f4_cam" class="hide" accept="image/*" capture="environment" onchange="pickImg(event)">
+    <input type="file" id="f4" class="hide" accept="image/*" onchange="pickImg(event)">`;
 }
 const shopNamesList = () => db.shops.map(s => s.name);
 function typeNamesList() {
@@ -417,15 +433,10 @@ function partForm(id) {
     <input id="f1" placeholder="Tên phụ tùng *" value="${esc(p.name)}">
     ${sysPickerHtml(p.system || defSys)}
     ${carBoxHtml()}
-    <img id="prev" class="${tmpImg ? '' : 'hide'}" src="${tmpImg}" style="width:100%;border-radius:10px;margin-top:6px">
-    <div class="row">
-      <button class="sec" onclick="$('f4').click()">📷 Chụp / chọn ảnh</button>
-      <button id="btnDelImg" class="del ${tmpImg ? '' : 'hide'}" style="flex:0 0 115px" onclick="clearImg()">✕ Bỏ ảnh</button>
-    </div>
-    <input type="file" id="f4" class="hide" accept="image/*" onchange="pickImg(event)">
-    ${id ? (!p.prices || !p.prices.length ? `<textarea id="f3" placeholder="Ghi chú">${esc(p.note)}</textarea>` : '') : `<b>Giá & nơi mua (tuỳ chọn)</b>
+    ${id ? (!p.prices || !p.prices.length ? `${imgPickerHtml()}<textarea id="f3" placeholder="Ghi chú">${esc(p.note)}</textarea>` : '') : `<b>Giá & nơi mua (tuỳ chọn)</b>
     <input id="n1" placeholder="Nơi mua (chọn hoặc gõ tên mới)" oninput="drawShopBtns('n1','n1Btns')">
     <div id="n1Btns" style="display:flex;flex-wrap:wrap;gap:5px;margin:2px 0"></div>
+    ${imgPickerHtml()}
     <input id="n2" type="text" inputmode="numeric" placeholder="Giá (đồng) VD: 100,000" oninput="onMoneyInput(this)" onkeyup="onMoneyInput(this)">
     <input id="n4" placeholder="Mã sản phẩm (của nơi này)">
     <input id="n5" placeholder="Loại sản phẩm (chọn hoặc tự gõ)" oninput="drawTypeBtns('n5','n5Btns')">
@@ -440,11 +451,12 @@ function savePart(id) {
   if (!p) { p = { id: uid(), prices: [] }; db.parts.unshift(p); }
   addCar();
   const noteVal = $('f3') ? $('f3').value.trim() : (p.note || '');
+  const imgVal = $('f4') ? tmpImg : (p.img || '');
   const hasNewPrice = !id && $('n1') && parseNum($('n2').value) && $('n1').value.trim();
-  Object.assign(p, { name, system: $('f_sys').value.trim(), note: hasNewPrice ? '' : noteVal, img: tmpImg, carList: tmpCars.slice(), carText: '', cars: [] });
+  Object.assign(p, { name, system: $('f_sys').value.trim(), note: hasNewPrice ? '' : noteVal, img: hasNewPrice ? '' : imgVal, carList: tmpCars.slice(), carText: '', cars: [] });
   if (hasNewPrice) {
     const sid = getShopId($('n1').value);
-    if (sid) p.prices.push({ id: uid(), shop: sid, code: $('n4').value.trim(), type: $('n5').value.trim(), price: parseNum($('n2').value), note: noteVal });
+    if (sid) p.prices.push({ id: uid(), shop: sid, code: $('n4').value.trim(), type: $('n5').value.trim(), price: parseNum($('n2').value), note: noteVal, img: imgVal });
   }
   closeM(); save();
 }
@@ -454,10 +466,12 @@ function priceForm(pid, xid) {
   const p = db.parts.find(z => z.id === pid) || { prices: [] };
   const x = (xid && p.prices.find(y => y.id === xid)) || {};
   const initNote = x.note || (xid ? (p.note || '') : '');
+  tmpImg = x.img || (xid ? (p.img || '') : '');
   setTimeout(() => { drawShopBtns('g1', 'g1Btns'); drawTypeBtns('g7', 'g7Btns'); });
   modal(`<b>${xid ? 'Sửa' : 'Thêm'} giá ở nơi mua</b>
     <input id="g1" placeholder="Nơi mua * (chọn hoặc gõ tên mới)" value="${x.shop ? esc(shopName(x.shop)) : ''}" oninput="drawShopBtns('g1','g1Btns')">
     <div id="g1Btns" style="display:flex;flex-wrap:wrap;gap:5px;margin:2px 0"></div>
+    ${imgPickerHtml()}
     <input id="g2" type="text" inputmode="numeric" placeholder="Giá (đồng) * VD: 100,000" value="${x.price ? fmtNum(x.price) : ''}" oninput="onMoneyInput(this)" onkeyup="onMoneyInput(this)">
     <input id="g6" placeholder="Mã sản phẩm (của nơi này)" value="${esc(x.code)}">
     <input id="g7" placeholder="Loại sản phẩm (chọn hoặc tự gõ)" value="${esc(x.type)}" oninput="drawTypeBtns('g7','g7Btns')">
@@ -472,10 +486,14 @@ function savePrice(pid, xid) {
   const p = db.parts.find(x => x.id === pid);
   let x = p.prices.find(y => y.id === xid);
   if (!x) { x = { id: uid() }; p.prices.push(x); }
-  Object.assign(x, { shop: sid, code: $('g6').value.trim(), type: $('g7').value.trim(), price, note: $('g4').value.trim() });
+  Object.assign(x, { shop: sid, code: $('g6').value.trim(), type: $('g7').value.trim(), price, note: $('g4').value.trim(), img: tmpImg });
   if (p.note) {
     p.prices.forEach(y => { if (y !== x && !y.note) y.note = p.note; });
     p.note = '';
+  }
+  if (p.img) {
+    p.prices.forEach(y => { if (y !== x && !y.img) y.img = p.img; });
+    p.img = '';
   }
   closeM(); save();
 }
