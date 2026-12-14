@@ -1,14 +1,16 @@
 let db = JSON.parse(localStorage.getItem('pt_db') || '{"parts":[],"shops":[]}');
 let cur = 'parts';
+const SYS_RENAME = { 'thân vỏ': 'Phanh và Gầm', 'ắc quy': 'Thân vỏ động cơ', 'hệ thống thân xe': 'Hệ thống điện thân xe' };
 db.parts.forEach(p => {
   if (p.code) { p.prices.forEach(x => { if (!x.code) x.code = p.code; }); if (p.prices.length) delete p.code; }
+  if (p.system && SYS_RENAME[p.system.trim().toLowerCase()]) p.system = SYS_RENAME[p.system.trim().toLowerCase()];
   if (p.carList) {
     const hasObj = p.carList.some(c => typeof c === 'object');
     p.carList = p.carList.filter(c => typeof c === 'object' || (!hasObj && c.toLowerCase() !== 'k200'));
   }
 });
 const openSet = new Set(), shopOpen = new Set();
-const SYS_LIST = ['Động cơ', 'Hộp số', 'Thân vỏ', 'Ắc quy', 'Điều hòa', 'Hệ thống thân xe'];
+const SYS_LIST = ['Động cơ', 'Hộp số', 'Phanh và Gầm', 'Thân vỏ động cơ', 'Điều hòa', 'Hệ thống điện thân xe'];
 let partMode = 'tree', pNav = { brand: null, model: null, year: null, sys: null, engine: null };
 var render;
 function setPartMode(m) {
@@ -167,7 +169,7 @@ function renderPartsTree() {
     groups.get(lk).ids.add(e.p.id);
   });
 
-  const icons = { 'động cơ': '⚙️', 'hộp số': '🔧', 'thân vỏ': '🚘', 'ắc quy': '🔋', 'điều hòa': '❄️', 'hệ thống thân xe': '🛠️' };
+  const icons = { 'động cơ': '⚙️', 'hộp số': '🔧', 'phanh và gầm': '🛠️', 'thân vỏ động cơ': '🚘', 'điều hòa': '❄️', 'hệ thống điện thân xe': '⚡' };
   const title = { brand: 'Chọn Hãng xe', model: 'Chọn Model', year: 'Chọn Năm sản xuất', sys: 'Chọn Hệ thống / Nhóm phụ tùng', engine: 'Chọn Mã động cơ' }[stepKey];
   const stepIco = { brand: '🏭', model: '🚗', year: '📅', engine: '🔩' };
   const listGroups = [...groups.values()];
