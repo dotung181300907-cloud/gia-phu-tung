@@ -32,7 +32,6 @@ class MainActivity : AppCompatActivity() {
     private var cameraImageUri: Uri? = null
     private var pendingCameraLaunch = false
     private var pendingContent: String? = null
-    private var pendingMime: String = "application/octet-stream"
 
     private val cameraPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -95,9 +94,11 @@ class MainActivity : AppCompatActivity() {
         val content = pendingContent
         pendingContent = null
         if (uri != null && content != null) {
-            contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(content.toByteArray(Charsets.UTF_8))
-            }
+            try {
+                (contentResolver.openOutputStream(uri, "wt") ?: contentResolver.openOutputStream(uri))?.use { out ->
+                    out.write(content.toByteArray(Charsets.UTF_8))
+                }
+            } catch (_: Exception) {}
         }
     }
 
@@ -105,7 +106,6 @@ class MainActivity : AppCompatActivity() {
         @JavascriptInterface
         fun saveFile(name: String, mimeType: String, content: String) {
             pendingContent = content
-            pendingMime = mimeType
             val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
                 type = mimeType.substringBefore(';').ifBlank { "application/octet-stream" }
@@ -119,6 +119,11 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.parseColor("#1565c0")
+        try {
+            val cutoff = System.currentTimeMillis() - 86_400_000L
+            cacheDir.listFiles { f -> f.name.startsWith("pt_") && f.name.endsWith(".jpg") && f.lastModified() < cutoff }
+                ?.forEach { it.delete() }
+        } catch (_: Exception) {}
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -144,7 +149,7 @@ class MainActivity : AppCompatActivity() {
                 ): Boolean {
                     val url = request.url.toString()
                     if (url.startsWith("https://appassets.androidplatform.net/")) return false
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (_: Exception) {}
                     return true
                 }
             }
