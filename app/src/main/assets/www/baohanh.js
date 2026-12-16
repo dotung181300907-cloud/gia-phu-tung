@@ -1,27 +1,19 @@
-// ===== BẢO HÀNH =====
-if (!db.bh) db.bh = [];
-(db.vehicles || []).forEach(v => {
-  if (v.warrantyEnd || v.warrantyNote) {
-    db.bh.unshift({ id: uid(), car: v.name, plate: v.plate || '', items: [{ name: 'Bảo hành xe', qty: 1, price: '', start: '', end: v.warrantyEnd || '' }], note: v.warrantyNote || '' });
-    delete v.warrantyEnd; delete v.warrantyNote;
-  }
-});
+// ===== HÓA ĐƠN & BẢO HÀNH =====
+let tmpBhMap = {}, bhEditing = false, tmpBhImgs = [], tmpPayImgs = [], bhCarsCache = [];
+const bhOpen = new Set(), bhItemsOpen = new Set(), bhTotalOpen = new Set();
 
-let tmpBhMap = {}, bhEditing = false, tmpBhImgs = [], tmpPayImgs = [];
-const bhOpen = new Set();
-const bhItemsOpen = new Set();
-const bhTotalOpen = new Set();
 function toggleBH(id) {
   if (bhOpen.has(id)) { bhOpen.delete(id); bhItemsOpen.delete(id); bhTotalOpen.delete(id); }
-  else { bhOpen.add(id); }
+  else bhOpen.add(id);
   renderBH();
 }
 function toggleBHItems(id) {
   if (bhItemsOpen.has(id)) { bhItemsOpen.delete(id); bhTotalOpen.delete(id); }
-  else { bhItemsOpen.add(id); }
+  else bhItemsOpen.add(id);
   renderBH();
 }
 function toggleBHTotal(id) { bhTotalOpen.has(id) ? bhTotalOpen.delete(id) : bhTotalOpen.add(id); renderBH(); }
+
 function togglePaid(id) {
   const b = db.bh.find(x => x.id === id); if (!b) return;
   if (b.paid) {
@@ -34,8 +26,8 @@ function togglePaid(id) {
 }
 function payConfirmModal(id) {
   const b = db.bh.find(x => x.id === id); if (!b) return;
-  tmpPayImgs = getBhPayImgs(b).slice();
-  const items = getBhItems(b);
+  tmpPayImgs = (b.payImgs || []).slice();
+  const items = b.items || [];
   const total = items.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0);
   const title = [b.plate, b.car].filter(Boolean).join(' · ') || 'Hóa đơn';
   setTimeout(drawPayImgGrid);
@@ -66,27 +58,20 @@ function confirmPaid(id) {
   const b = db.bh.find(x => x.id === id); if (!b) return;
   b.paid = true;
   b.payImgs = tmpPayImgs.slice();
-  b.payImg = tmpPayImgs[0] || '';
   bhOpen.add(id);
   closeM();
   save();
 }
-function getBhImgs(b) { return Array.isArray(b.imgs) ? b.imgs : (b.img ? [b.img] : []); }
-function getBhPayImgs(b) { return Array.isArray(b.payImgs) ? b.payImgs : (b.payImg ? [b.payImg] : []); }
+
 function addMultiImgs(e, arr, redraw, after) {
   const files = [...(e.target.files || [])];
   if (!files.length) return;
   files.forEach(file => {
-    const img = new Image(), r = new FileReader();
-    r.onload = () => { img.onload = () => {
-      const k = Math.min(1, 600 / Math.max(img.width, img.height));
-      const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k;
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      arr.push(c.toDataURL('image/jpeg', 0.6));
+    compressImg(file, dataUrl => {
+      arr.push(dataUrl);
       redraw();
       if (after) after();
-    }; img.src = r.result; };
-    r.readAsDataURL(file);
+    }, 0.58);
   });
   e.target.value = '';
 }
@@ -96,6 +81,7 @@ function delBhImg(i) { tmpBhImgs.splice(i, 1); drawBhImgGrid(); }
 function delPayImg(i) { tmpPayImgs.splice(i, 1); drawPayImgGrid(); }
 function clearBhImgs() { tmpBhImgs = []; drawBhImgGrid(); }
 function clearPayImgs() { tmpPayImgs = []; drawPayImgGrid(); }
+
 function viewPhoto(src) {
   let pv = $('photoView');
   if (!pv) {
@@ -122,6 +108,7 @@ function drawImgGrid(boxId, arr, delFn, clearBtnId) {
 }
 function drawBhImgGrid() { drawImgGrid('bhImgGrid', tmpBhImgs, 'delBhImg', 'btnClearBhImgs'); }
 function drawPayImgGrid() { drawImgGrid('payImgGrid', tmpPayImgs, 'delPayImg', 'btnClearPayImgs'); }
+
 function nowStr() {
   const d = new Date(), p = n => String(n).padStart(2, '0');
   return `${p(d.getHours())}:${p(d.getMinutes())} ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
@@ -133,61 +120,48 @@ function addMonths(dateStr, months) {
   const totalMo = (mo - 1) + months;
   const ny = y + Math.floor(totalMo / 12);
   const nm = (totalMo % 12) + 1;
-  const maxDay = new Date(ny, nm, 0).getDate();
-  const nd = Math.min(d, maxDay);
+  const nd = Math.min(d, new Date(ny, nm, 0).getDate());
   const p = n => String(n).padStart(2, '0');
   return `${ny}-${p(nm)}-${p(nd)}`;
 }
 function getItemEndDate(it) {
   return (it && it.end) ? it.end : (it && it.start ? addMonths(it.start, 6) : '');
 }
-function getBhItems(b) {
-  if (b.items) return b.items;
-  if (b.item || b.price || b.start || b.end) return [{ name: b.item || 'Sản phẩm', qty: 1, price: b.price || '', start: b.start || '', end: b.end || '' }];
-  return [];
-}
+const gridView = arr => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;margin-bottom:6px">${arr.map(src => `<img src="${src}" loading="lazy" onclick="viewPhoto(this.src)" style="width:100%;height:100px;object-fit:cover;border-radius:8px;cursor:pointer;display:block">`).join('')}</div>`;
 
 function renderBH() {
-  const q = ($('bq') ? $('bq').value : '').replace(/\D/g, '');
-  const today = new Date().toISOString().slice(0, 10);
-  const list = db.bh.filter(b => !q || (b.phone || '').replace(/\D/g, '').includes(q));
+  const q = normPhone($('bq') ? $('bq').value : '');
+  const today = todayStr();
+  const list = db.bh.filter(b => !q || normPhone(b.phone).includes(q));
   $('bhList').innerHTML = list.map(b => {
-    const items = getBhItems(b);
-    const total = items.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0);
+    const items = b.items || [];
     const isOpen = bhOpen.has(b.id);
-    const itemsOpen = bhItemsOpen.has(b.id);
-    const totalOpen = bhTotalOpen.has(b.id);
-    const itemsHtml = items.map((it, idx) => {
-      const startDate = it.start || '';
-      const endDate = getItemEndDate(it);
-      const st = !endDate ? '' : (endDate >= today
-        ? `<span style="color:#2e7d32;font-weight:700">🛡️ Còn BH</span>`
-        : `<span style="color:#c62828;font-weight:700">⚠️ Hết BH</span>`);
-      const qtyTxt = it.qty && Number(it.qty) > 1 ? ` × ${it.qty}` : '';
-      return `<div style="background:#fafbfd;border:1px solid #e3e8ef;border-radius:8px;padding:8px;margin:4px 0">
-        <div><b>${idx + 1}. 🔧 ${esc(it.name)}${qtyTxt}</b>${totalOpen && it.price ? ` · <b style="color:#2e7d32">${money(it.price)}</b>` : ''}</div>
-        ${startDate ? `<div class="small">📅 Bắt đầu BH: <b>${startDate}</b></div>` : ''}
-        ${endDate ? `<div class="small">⏳ Hết BH: <b>${endDate}</b>${!it.end && startDate ? ' <span style="color:#666">(mặc định 6 tháng)</span>' : ''} · ${st}</div>` : ''}
-      </div>`;
-    }).join('');
     const title = [b.plate, b.car].filter(Boolean).join(' · ') || 'Hóa đơn';
-    const imgs = getBhImgs(b), payImgs = getBhPayImgs(b);
     const payBadge = b.paid
       ? `<span style="display:inline-block;background:#e8f5e9;color:#2e7d32;border-radius:12px;padding:2px 8px;font-size:12px;font-weight:700">✅ Đã thanh toán</span>`
       : `<span style="display:inline-block;background:#ffebee;color:#c62828;border-radius:12px;padding:2px 8px;font-size:12px;font-weight:700">⏳ Chưa thanh toán</span>`;
-    const gridView = arr => `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;margin-bottom:6px">${arr.map(src => `<img src="${src}" onclick="viewPhoto(this.src)" style="width:100%;height:100px;object-fit:cover;border-radius:8px;cursor:pointer;display:block">`).join('')}</div>`;
-    return `<div class="card">
-      <div onclick="toggleBH('${b.id}')" style="cursor:pointer">
-        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap">
-          <b style="font-size:17px">🚗 ${esc(title)}</b>
-          ${b.createdAt ? `<span class="small">🕒 ${esc(b.createdAt)}</span>` : ''}
-        </div>
-        ${b.customer ? `<div>👤 Khách: <b>${esc(b.customer)}</b></div>` : ''}
-        ${b.phone ? `<div onclick="event.stopPropagation()">📞 <a href="tel:${esc(b.phone)}">${esc(b.phone)}</a></div>` : ''}
-        ${b.km !== undefined && b.km !== '' ? `<div>🛣️ KM: <b>${Number(b.km).toLocaleString('vi-VN')} km</b></div>` : ''}
-        <div style="margin:4px 0">${payBadge} <span class="small">· ${items.length} sản phẩm · ${isOpen ? '▲ thu gọn' : '▼ bấm để xem chi tiết'}</span></div>
-      </div>
-      ${isOpen ? `<div style="margin-top:8px">
+
+    let detailHtml = '';
+    if (isOpen) {
+      const itemsOpen = bhItemsOpen.has(b.id);
+      const totalOpen = bhTotalOpen.has(b.id);
+      const imgs = b.imgs || [], payImgs = b.payImgs || [];
+      const total = itemsOpen ? items.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0) : 0;
+      const itemsHtml = itemsOpen ? items.map((it, idx) => {
+        const startDate = it.start || '';
+        const endDate = getItemEndDate(it);
+        const st = !endDate ? '' : (endDate >= today
+          ? `<span style="color:#2e7d32;font-weight:700">🛡️ Còn BH</span>`
+          : `<span style="color:#c62828;font-weight:700">⚠️ Hết BH</span>`);
+        const qtyTxt = it.qty && Number(it.qty) > 1 ? ` × ${it.qty}` : '';
+        return `<div style="background:#fafbfd;border:1px solid #e3e8ef;border-radius:8px;padding:8px;margin:4px 0">
+          <div><b>${idx + 1}. 🔧 ${esc(it.name)}${qtyTxt}</b>${totalOpen && it.price ? ` · <b style="color:#2e7d32">${money(it.price)}</b>` : ''}</div>
+          ${startDate ? `<div class="small">📅 Bắt đầu BH: <b>${startDate}</b></div>` : ''}
+          ${endDate ? `<div class="small">⏳ Hết BH: <b>${endDate}</b>${!it.end && startDate ? ' <span style="color:#666">(mặc định 6 tháng)</span>' : ''} · ${st}</div>` : ''}
+        </div>`;
+      }).join('') : '';
+
+      detailHtml = `<div style="margin-top:8px">
         <div style="background:#f8fafd;border:1px solid #e3e8ef;border-radius:8px;padding:8px;margin-bottom:6px">
           <div class="small" style="font-weight:700;color:#222;margin-bottom:4px">📄 Ảnh hóa đơn (${imgs.length})</div>
           ${imgs.length ? gridView(imgs) : '<div class="small" style="color:#888">Chưa có ảnh hóa đơn</div>'}
@@ -213,15 +187,28 @@ function renderBH() {
         <div class="row"><button class="sec" onclick="togglePaid('${b.id}')">${b.paid ? '↩️ Chưa TT' : '✅ Đã TT'}</button>
         <button class="sec" onclick="bhForm('${b.id}')">Sửa</button>
         <button class="del" onclick="delBH('${b.id}')">Xóa</button></div>
-      </div>` : ''}</div>`;
+      </div>`;
+    }
+
+    return `<div class="card">
+      <div onclick="toggleBH('${b.id}')" style="cursor:pointer">
+        <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap">
+          <b style="font-size:17px">🚗 ${esc(title)}</b>
+          ${b.createdAt ? `<span class="small">🕒 ${esc(b.createdAt)}</span>` : ''}
+        </div>
+        ${b.customer ? `<div>👤 Khách: <b>${esc(b.customer)}</b></div>` : ''}
+        ${b.phone ? `<div onclick="event.stopPropagation()">📞 <a href="tel:${esc(b.phone)}">${esc(b.phone)}</a></div>` : ''}
+        ${b.km !== undefined && b.km !== '' ? `<div>🛣️ KM: <b>${Number(b.km).toLocaleString('vi-VN')} km</b></div>` : ''}
+        <div style="margin:4px 0">${payBadge} <span class="small">· ${items.length} sản phẩm · ${isOpen ? '▲ thu gọn' : '▼ bấm để xem chi tiết'}</span></div>
+      </div>${detailHtml}</div>`;
   }).join('') || '<p class="small" style="text-align:center">Chưa có hóa đơn. Bấm ＋ Thêm.</p>';
 }
 
 function toggleBhPart(pid, checked) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayStr();
   if (checked) {
     const p = db.parts.find(x => x.id === pid);
-    const defPrice = p && p.prices.length ? Math.min(...p.prices.map(x => x.price)) : '';
+    const defPrice = p && p.prices.length ? Math.min(...p.prices.map(x => Number(x.price) || 0)) : '';
     tmpBhMap[pid] = { partId: pid, name: p ? p.name : '', qty: 1, price: defPrice, start: today, end: addMonths(today, 6) };
   } else {
     delete tmpBhMap[pid];
@@ -238,17 +225,22 @@ function onBhItemStart(key, val) {
   }
 }
 
-function bhAllCars() {
-  const arr = [];
-  db.parts.forEach(p => partCarsNorm(p).forEach(c => arr.push(c)));
-  return arr;
+function refreshBhCarsCache() {
+  bhCarsCache = [];
+  db.parts.forEach(p => partCarsNorm(p).forEach(c => bhCarsCache.push(c)));
 }
-const bhUniq = arr => [...new Set(arr)].sort();
-const bhBrands = () => bhUniq(bhAllCars().map(c => c.brand));
-const bhModels = b => b ? bhUniq(bhAllCars().filter(c => c.brand === b).map(c => c.model)) : [];
-const bhYears = (b, m) => (b && m) ? bhUniq(bhAllCars().filter(c => c.brand === b && c.model === m).map(c => c.year)) : [];
-const bhEngines = (b, m, y) => (b && m && y) ? bhUniq(bhAllCars().filter(c => c.brand === b && c.model === m && c.year === y).map(c => c.engine)) : [];
-const bhOpts = (arr, label, sel) => `<option value="">-- Chọn ${label} --</option>` + arr.map(v => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
+const bhUniq = (arr, descNum) => {
+  const u = [...new Set(arr.filter(v => v && !v.startsWith('Chưa rõ ') && v !== 'Chung'))];
+  return descNum ? u.sort((a, b) => b.localeCompare(a, undefined, { numeric: true })) : u.sort();
+};
+const bhBrands = () => bhUniq(bhCarsCache.map(c => c.brand));
+const bhModels = b => b ? bhUniq(bhCarsCache.filter(c => c.brand === b).map(c => c.model)) : [];
+const bhYears = (b, m) => (b && m) ? bhUniq(bhCarsCache.filter(c => c.brand === b && c.model === m).map(c => c.year), true) : [];
+const bhEngines = (b, m, y) => (b && m && y) ? bhUniq(bhCarsCache.filter(c => c.brand === b && c.model === m && c.year === y).map(c => c.engine)) : [];
+const bhOpts = (arr, label, sel) => {
+  const list = sel && !arr.includes(sel) ? [sel, ...arr] : arr;
+  return `<option value="">-- Chọn ${label} --</option>` + list.map(v => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(v)}</option>`).join('');
+};
 
 function onBhBrand() {
   const b = $('bh_brand').value;
@@ -287,8 +279,7 @@ function drawBhPicker() {
     }
   });
   db.parts.forEach(p => {
-    if (seen.has(p.id)) return;
-    if (!p.name.toLowerCase().includes(q)) return;
+    if (seen.has(p.id) || !p.name.toLowerCase().includes(q)) return;
     if (brand || model || year || engine) {
       const ok = partCarsNorm(p).some(c =>
         (!brand || c.brand === brand) &&
@@ -300,7 +291,7 @@ function drawBhPicker() {
     entries.push({ key: p.id, name: p.name });
   });
   el.innerHTML = entries.map(e => {
-    const kEsc = e.key.replace(/'/g, "\\'");
+    const kEsc = jsEsc(e.key);
     const it = tmpBhMap[e.key];
     const on = !!it;
     return `<div style="background:#fff;border:1px solid ${on ? '#1565c0' : '#ddd'};border-radius:8px;padding:8px;margin:5px 0">
@@ -322,14 +313,20 @@ function drawBhPicker() {
   }).join('') || '<div class="small">Không có phụ tùng phù hợp.</div>';
 }
 
+function onBhCustInput(val) {
+  const low = val.trim().toLowerCase();
+  const m = allCustomersMerged().find(x => (x.name || '').toLowerCase() === low);
+  if (m && m.phone && $('b3') && !$('b3').value) $('b3').value = m.phone;
+  drawBhCustBtns();
+}
 function drawBhCustBtns() {
   const el = $('bhCustBtns'), inp = $('b2'); if (!el || !inp) return;
   const q = inp.value.trim().toLowerCase();
-  const custs = typeof allCustomersMerged === 'function' ? allCustomersMerged() : [];
+  const custs = allCustomersMerged();
   const list = (q ? custs.filter(c => (c.name || '').toLowerCase().includes(q)) : custs).slice(0, 8);
   el.innerHTML = list.map(c => {
     const on = (c.name || '').toLowerCase() === q && q !== '';
-    return `<button type="button" class="${on ? '' : 'sec'}" style="width:auto;padding:5px 11px;margin:0;font-size:12px;border-radius:16px" onclick="pickBhCust('${(c.name || '').replace(/'/g, "\\'")}','${(c.phone || '').replace(/'/g, "\\'")}')">${esc(c.name)}</button>`;
+    return `<button type="button" class="${on ? '' : 'sec'}" style="width:auto;padding:5px 11px;margin:0;font-size:12px;border-radius:16px" onclick="pickBhCust('${jsEsc(c.name)}','${jsEsc(c.phone)}')">${esc(c.name)}</button>`;
   }).join('');
 }
 function pickBhCust(name, phone) {
@@ -340,35 +337,29 @@ function pickBhCust(name, phone) {
 function bhForm(id) {
   const b = db.bh.find(x => x.id === id) || {};
   bhEditing = !!id;
-  tmpBhImgs = getBhImgs(b).slice();
-  tmpPayImgs = getBhPayImgs(b).slice();
+  refreshBhCarsCache();
+  tmpBhImgs = (b.imgs || []).slice();
+  tmpPayImgs = (b.payImgs || []).slice();
   tmpBhMap = {};
-  getBhItems(b).forEach(it => {
+  (b.items || []).forEach(it => {
     const p = db.parts.find(x => x.id === it.partId || x.name.toLowerCase() === (it.name || '').toLowerCase());
     const key = p ? p.id : ('legacy_' + it.name);
     tmpBhMap[key] = { ...it, end: getItemEndDate(it), partId: p ? p.id : it.partId };
   });
-  const brands = bhBrands();
-  const initBrand = b.brand || '';
-  const initModel = b.model || '';
-  const initYear = b.year || '';
-  const initEngine = b.engine || '';
-  const models = bhModels(initBrand);
-  const years = bhYears(initBrand, initModel);
-  const engines = bhEngines(initBrand, initModel, initYear);
+  const initBrand = b.brand || '', initModel = b.model || '', initYear = b.year || '', initEngine = b.engine || '';
   setTimeout(() => { drawBhPicker(); drawBhCustBtns(); drawBhImgGrid(); drawPayImgGrid(); });
   modal(`<b>${id ? 'Sửa' : 'Thêm'} hóa đơn</b>
     <input id="b1" placeholder="Biển số xe (VD: 29C-123.45)" value="${esc(b.plate)}">
-    <input id="b2" placeholder="Tên khách hàng" value="${esc(b.customer)}" oninput="const m=(typeof allCustomersMerged==='function'?allCustomersMerged():[]).find(x=>x.name.toLowerCase()===this.value.trim().toLowerCase());if(m&&m.phone&&!$('b3').value)$('b3').value=m.phone;drawBhCustBtns()">
+    <input id="b2" placeholder="Tên khách hàng" value="${esc(b.customer)}" oninput="onBhCustInput(this.value)">
     <div id="bhCustBtns" style="display:flex;flex-wrap:wrap;gap:5px;margin:2px 0"></div>
     <input id="b3" type="tel" placeholder="Số điện thoại" value="${esc(b.phone)}">
     <div class="row">
-      <select id="bh_brand" onchange="onBhBrand()">${bhOpts(brands, 'Hãng xe', initBrand)}</select>
-      <select id="bh_model" onchange="onBhModel()">${bhOpts(models, 'Model', initModel)}</select>
+      <select id="bh_brand" onchange="onBhBrand()">${bhOpts(bhBrands(), 'Hãng xe', initBrand)}</select>
+      <select id="bh_model" onchange="onBhModel()">${bhOpts(bhModels(initBrand), 'Model', initModel)}</select>
     </div>
     <div class="row">
-      <select id="bh_year" onchange="onBhYear()">${bhOpts(years, 'Năm SX', initYear)}</select>
-      <select id="bh_engine" onchange="drawBhPicker()">${bhOpts(engines, 'Động cơ', initEngine)}</select>
+      <select id="bh_year" onchange="onBhYear()">${bhOpts(bhYears(initBrand, initModel), 'Năm SX', initYear)}</select>
+      <select id="bh_engine" onchange="drawBhPicker()">${bhOpts(bhEngines(initBrand, initModel, initYear), 'Động cơ', initEngine)}</select>
     </div>
     <input id="b7" type="number" inputmode="numeric" placeholder="KM (VD: 45000)" value="${b.km ?? ''}">
     <input id="b_time" placeholder="Thời gian lập đơn" value="${esc(b.createdAt || nowStr())}">
@@ -431,23 +422,20 @@ function saveBH(id) {
     items: Object.values(tmpBhMap).map(it => ({ ...it, end: it.end || (it.start ? addMonths(it.start, 6) : '') })),
     note: $('b10').value.trim(),
     imgs: tmpBhImgs.slice(),
-    img: tmpBhImgs[0] || '',
     paid: !!($('b_paid') && $('b_paid').checked),
-    payImgs: tmpPayImgs.slice(),
-    payImg: tmpPayImgs[0] || ''
+    payImgs: tmpPayImgs.slice()
   });
-  delete b.item; delete b.price; delete b.start; delete b.end;
   closeM(); save();
 }
 
 function delBH(id) {
   if (confirm('Xóa hóa đơn này?')) {
     db.bh = db.bh.filter(x => x.id !== id);
+    bhOpen.delete(id); bhItemsOpen.delete(id); bhTotalOpen.delete(id);
     save();
   }
 }
 
 const _renderBH = render;
-render = function () { _renderBH(); renderBH(); };
+render = function () { _renderBH(); if (cur === 'bh') renderBH(); };
 $('bq').oninput = renderBH;
-render();

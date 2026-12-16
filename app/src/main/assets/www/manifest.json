@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Giá Phụ Tùng",
   "short_name": "Phụ Tùng",
-  "description": "Lưu giá phụ tùng, nơi mua, xe sử dụng, kho hàng và bảo hành xe",
+  "description": "Lưu giá phụ tùng, nơi mua, xe sử dụng, hóa đơn và khách hàng",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

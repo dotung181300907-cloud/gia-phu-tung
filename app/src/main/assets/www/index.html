@@ -9,11 +9,13 @@
 <title>Giá Phụ Tùng</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,sans-serif;background:#f1f3f6;color:#222;padding-bottom:70px}
+body{margin:0;font-family:system-ui,sans-serif;background:#f1f3f6;color:#222;padding-bottom:130px}
 header{background:#1565c0;color:#fff;padding:14px 16px;font-size:18px;font-weight:600;position:sticky;top:0;z-index:5}
 main{padding:12px}
 input,select,textarea,button{font:inherit;width:100%;padding:12px;margin:4px 0;border:1px solid #ccc;border-radius:10px;background:#fff}
+button,a,.card{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 button{background:#1565c0;color:#fff;border:0;font-weight:600}
+button:active{opacity:.82;transform:scale(.98)}
 button.sec{background:#e3e8ef;color:#222}
 button.del{background:#c62828}
 .card{background:#fff;border-radius:12px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0002}
@@ -58,7 +60,8 @@ a{color:#1565c0}
     <button class="sec" onclick="exportCSV()">📄 Xuất CSV (mở bằng Excel)</button>
   </div>
   <p class="small">Dữ liệu lưu ngay trên điện thoại. Nên xuất backup thường xuyên.</p>
-  <p class="small">Phiên bản: <b>v1.7</b></p>
+  <div id="storageInfo" class="small" style="margin:6px 0"></div>
+  <p class="small">Phiên bản: <b>v1.8</b></p>
 </section>
 </main>
 <button class="fab" id="fab" onclick="openForm()">＋ Thêm</button>
@@ -74,9 +77,9 @@ a{color:#1565c0}
   <button id="n-kh" onclick="tab('kh')">👤<br>Khách</button>
   <button id="n-more" onclick="tab('more')">⚙️<br>Khác</button>
 </nav>
-<script src="app.js?v=1.7"></script>
-<script src="xe.js?v=1.7"></script>
-<script src="baohanh.js?v=1.7"></script>
-<script src="khachhang.js?v=1.7"></script>
+<script src="app.js?v=1.8"></script>
+<script src="xe.js?v=1.8"></script>
+<script src="baohanh.js?v=1.8"></script>
+<script src="khachhang.js?v=1.8"></script>
 </body>
 </html>
